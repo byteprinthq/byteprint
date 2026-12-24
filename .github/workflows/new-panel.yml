@@ -1,0 +1,50 @@
+# Four times a day: is there a version of the panel that nobody has tried with Byteprint? Then a fresh panel of it gets the tool and every
+# published extension. The answer is an issue called "Panel <version>": closed when all is well, open when something has to be repaired.
+name: New panel
+on:
+  workflow_dispatch:
+    inputs: { tag: { description: "A version to try again, such as v2.0.0", required: false } }
+  schedule: [{ cron: "40 */6 * * *" }]
+permissions: { contents: read, issues: write }
+concurrency: { group: new-panel }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { tag: "${{ steps.look.outputs.tag }}" }
+    steps:
+      - id: look
+        env: { GH_TOKEN: "${{ github.token }}", ASKED: "${{ inputs.tag }}" }
+        run: |
+          tag=$ASKED
+          if [ -z "$tag" ]; then
+            tag=$(gh api 'repos/pterodactyl/panel/releases?per_page=30' --jq '[.[] | select(.draft | not) | select(.tag_name | startswith("v1.") | not)] | sort_by(.published_at) | last | .tag_name // empty')
+            known=$(gh issue list -R "$GITHUB_REPOSITORY" --state all --limit 500 --json title --jq '.[].title')
+            if grep -qxF "Panel $tag" <<<"$known"; then tag=; fi
+          fi
+          [[ -z "$tag" || "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || { echo "Not a version: $tag"; exit 1; }
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          echo "To try: ${tag:-nothing new}" >>"$GITHUB_STEP_SUMMARY"
+  try:
+    needs: look
+    if: needs.look.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { TAG: "${{ needs.look.outputs.tag }}" }
+    steps:
+      - uses: actions/checkout@v7
+      # The image comes some minutes after the release.
+      - run: for _ in $(seq 30); do docker manifest inspect "ghcr.io/pterodactyl/panel:$TAG" >/dev/null 2>&1 && exit 0; sleep 60; done; echo "No image of $TAG yet"; exit 1
+      - run: set -o pipefail; bash bench/outside.sh 2>&1 | tee result.txt
+      - name: Say what came out
+        if: always() && hashFiles('result.txt') != ''
+        env: { GH_TOKEN: "${{ github.token }}", GOOD: "${{ job.status == 'success' }}" }
+        run: |
+          {
+            if [ "$GOOD" = true ]; then echo "The tool and every published extension work on panel $TAG."; else echo "Something does not work on panel $TAG yet:"; fi
+            echo; echo '```'; if [ "$GOOD" = true ]; then grep -c '^ok' result.txt | sed 's/$/ checks, all right/'; else grep -A 12 '^FAIL' result.txt | head -c 20000; fi; echo '```'; echo
+            echo "[The whole run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } >text.md
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --state all --limit 500 --json number,title --jq ".[] | select(.title == \"Panel $TAG\") | .number" | head -1)
+          if [ -n "$n" ]; then gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body-file text.md; else n=$(gh issue create -R "$GITHUB_REPOSITORY" --title "Panel $TAG" --body-file text.md | grep -o '[0-9]*$'); fi
+          if [ "$GOOD" = true ]; then gh issue close "$n" -R "$GITHUB_REPOSITORY" || true; else gh issue reopen "$n" -R "$GITHUB_REPOSITORY" || true; fi
