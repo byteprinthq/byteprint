@@ -1,0 +1,10 @@
+/* Plain Tailwind classes for your components. They only work inside your own components, so the panel is never touched. */
+@import 'tailwindcss/theme.css' theme(reference);
+@import '@pterodactyl/sdk/theme.css' theme(reference);
+@import './colors.css';
+@source './**/*.{ts,tsx,js,jsx}';
+
+.__ID__-x {
+    @tailwind utilities;
+}
+.__ID__-x :where(button:not([data-ui])) { cursor: pointer; }

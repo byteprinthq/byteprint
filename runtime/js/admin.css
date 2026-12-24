@@ -1,0 +1,58 @@
+/* The page of an extension under Admin: plain HTML and the classes of v1 (box, row, form-control, btn), in the colours of the theme. */
+.__ID__-head { display: flex; align-items: start; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.__ID__-head h1 { font-size: 1.375rem; font-weight: 600; }
+.__ID__-head p, .__ID__-head a, .__ID__-eggs p { color: var(--muted-foreground); font-size: .875rem; }
+.__ID__-head a { text-decoration: underline; text-underline-offset: 3px; }
+.__ID__-page { display: block; line-height: 1.55; }
+.__ID__-page[hidden] { display: none; }
+.__ID__-page h1 { font-size: 1.375rem; font-weight: 600; }
+.__ID__-page h2 { font-size: 1.2rem; font-weight: 600; }
+.__ID__-page h3, .__ID__-page h4 { font-size: 1rem; font-weight: 600; }
+.__ID__-page a:not(.btn) { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.__ID__-page code { font-family: var(--font-mono); font-size: .85em; background: var(--muted); border-radius: .3rem; padding: .1rem .35rem; }
+.__ID__-page pre { background: var(--muted); border-radius: var(--radius); padding: 1rem; overflow-x: auto; }
+.__ID__-page hr { border-color: var(--border); margin: 1rem 0; }
+.__ID__-page ul { list-style: disc; padding-inline-start: 1.25rem; }
+.__ID__-page ol { list-style: decimal; padding-inline-start: 1.25rem; }
+.__ID__-page .row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1rem; }
+.__ID__-page .row > * { grid-column: span 12; min-width: 0; }
+.__ID__-page .box, .__ID__-page .panel, .__ID__-page .card { background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 1rem; overflow: hidden; }
+.__ID__-page .box-header, .__ID__-page .panel-heading, .__ID__-page .card-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem 1.1rem; }
+.__ID__-page .with-border, .__ID__-page .panel-heading { border-bottom: 1px solid var(--border); }
+.__ID__-page .box-body, .__ID__-page .panel-body, .__ID__-page .card-body { padding: 1.1rem; }
+.__ID__-page .box-footer, .__ID__-page .panel-footer { padding: .85rem 1.1rem; border-top: 1px solid var(--border); }
+.__ID__-page .no-padding { padding: 0; }
+.__ID__-page .form-group { margin-bottom: 1rem; }
+.__ID__-page label, .__ID__-page .control-label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .4rem; }
+.__ID__-page .form-control { display: block; width: 100%; min-height: 2.5rem; background: var(--background); color: var(--foreground); border: 1px solid var(--input); border-radius: calc(var(--radius) - 2px); padding: .5rem .75rem; }
+.__ID__-page .form-control:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.__ID__-page .form-control[aria-invalid] { border-color: var(--destructive); }
+.__ID__-page .form-control[type='color'] { padding: .2rem; width: 4rem; }
+.__ID__-page .input-group { display: flex; align-items: center; gap: .5rem; }
+.__ID__-page .help-block, .__ID__-page .text-muted, .__ID__-page .small { color: var(--muted-foreground); font-size: .8125rem; margin-top: .35rem; }
+.__ID__-page .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.5rem; padding: .45rem 1rem; border-radius: calc(var(--radius) - 2px); font-size: .875rem; font-weight: 500; background: var(--secondary); color: var(--secondary-foreground); cursor: pointer; transition: filter .15s, transform .1s; }
+.__ID__-page .btn:hover { filter: brightness(1.1); }
+.__ID__-page .btn:active { transform: scale(.98); }
+.__ID__-page .btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.__ID__-page .btn-sm, .__ID__-page .btn-xs { min-height: 2rem; padding: .25rem .75rem; }
+.__ID__-page .btn-primary, .__ID__-page .btn-success, .__ID__-page .btn-info { background: var(--primary); color: var(--primary-foreground); }
+.__ID__-page .btn-danger { background: var(--destructive); color: var(--destructive-foreground, #fff); }
+.__ID__-page .table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.__ID__-page .table :is(th, td) { text-align: start; padding: .65rem .85rem; border-bottom: 1px solid var(--border); }
+.__ID__-page .table th { color: var(--muted-foreground); font-weight: 500; }
+.__ID__-page .table-responsive { overflow-x: auto; }
+.__ID__-page .alert, .__ID__-page .callout { border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); padding: .85rem 1.1rem; margin-bottom: 1rem; }
+.__ID__-page .label, .__ID__-page .badge { display: inline-block; font-size: .75rem; border-radius: .35rem; padding: .1rem .45rem; background: var(--muted); }
+.__ID__-page .text-danger { color: var(--destructive); }
+.__ID__-page :is(.pull-right, .text-right) { margin-inline-start: auto; text-align: end; }
+.__ID__-page .text-center { text-align: center; }
+.__ID__-page .hidden { display: none; }
+.__ID__-eggs { margin-top: 1.5rem; padding: 1.1rem; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--radius); }
+.__ID__-eggs h2 { font-size: 1rem; font-weight: 600; }
+.__ID__-eggs > div { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; margin: .9rem 0; }
+.__ID__-eggs label { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; cursor: pointer; }
+/* columns: made for 12 parts, as in Bootstrap 3 */
+.__ID__-page .row > .col-xs-1 { grid-column: span 1; } .__ID__-page .row > .col-xs-2 { grid-column: span 2; } .__ID__-page .row > .col-xs-3 { grid-column: span 3; } .__ID__-page .row > .col-xs-4 { grid-column: span 4; } .__ID__-page .row > .col-xs-5 { grid-column: span 5; } .__ID__-page .row > .col-xs-6 { grid-column: span 6; } .__ID__-page .row > .col-xs-7 { grid-column: span 7; } .__ID__-page .row > .col-xs-8 { grid-column: span 8; } .__ID__-page .row > .col-xs-9 { grid-column: span 9; } .__ID__-page .row > .col-xs-10 { grid-column: span 10; } .__ID__-page .row > .col-xs-11 { grid-column: span 11; } .__ID__-page .row > .col-xs-12 { grid-column: span 12; }
+@media (width >= 768px) { .__ID__-page .row > .col-sm-1 { grid-column: span 1; } .__ID__-page .row > .col-sm-2 { grid-column: span 2; } .__ID__-page .row > .col-sm-3 { grid-column: span 3; } .__ID__-page .row > .col-sm-4 { grid-column: span 4; } .__ID__-page .row > .col-sm-5 { grid-column: span 5; } .__ID__-page .row > .col-sm-6 { grid-column: span 6; } .__ID__-page .row > .col-sm-7 { grid-column: span 7; } .__ID__-page .row > .col-sm-8 { grid-column: span 8; } .__ID__-page .row > .col-sm-9 { grid-column: span 9; } .__ID__-page .row > .col-sm-10 { grid-column: span 10; } .__ID__-page .row > .col-sm-11 { grid-column: span 11; } .__ID__-page .row > .col-sm-12 { grid-column: span 12; } }
+@media (width >= 992px) { .__ID__-page .row > .col-md-1 { grid-column: span 1; } .__ID__-page .row > .col-md-2 { grid-column: span 2; } .__ID__-page .row > .col-md-3 { grid-column: span 3; } .__ID__-page .row > .col-md-4 { grid-column: span 4; } .__ID__-page .row > .col-md-5 { grid-column: span 5; } .__ID__-page .row > .col-md-6 { grid-column: span 6; } .__ID__-page .row > .col-md-7 { grid-column: span 7; } .__ID__-page .row > .col-md-8 { grid-column: span 8; } .__ID__-page .row > .col-md-9 { grid-column: span 9; } .__ID__-page .row > .col-md-10 { grid-column: span 10; } .__ID__-page .row > .col-md-11 { grid-column: span 11; } .__ID__-page .row > .col-md-12 { grid-column: span 12; } }
+@media (width >= 1200px) { .__ID__-page .row > .col-lg-1 { grid-column: span 1; } .__ID__-page .row > .col-lg-2 { grid-column: span 2; } .__ID__-page .row > .col-lg-3 { grid-column: span 3; } .__ID__-page .row > .col-lg-4 { grid-column: span 4; } .__ID__-page .row > .col-lg-5 { grid-column: span 5; } .__ID__-page .row > .col-lg-6 { grid-column: span 6; } .__ID__-page .row > .col-lg-7 { grid-column: span 7; } .__ID__-page .row > .col-lg-8 { grid-column: span 8; } .__ID__-page .row > .col-lg-9 { grid-column: span 9; } .__ID__-page .row > .col-lg-10 { grid-column: span 10; } .__ID__-page .row > .col-lg-11 { grid-column: span 11; } .__ID__-page .row > .col-lg-12 { grid-column: span 12; } }

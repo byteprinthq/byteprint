@@ -1,0 +1,5 @@
+/* Your classes start with __PREFIX__: so they never touch the panel's. The colours are the panel's, so every theme fits. */
+@import 'tailwindcss/theme.css' layer(theme) prefix(__PREFIX__);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(__PREFIX__);
+@import '@pterodactyl/sdk/theme.css';
+@source './**/*.{ts,tsx}';

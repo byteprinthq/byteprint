@@ -1,0 +1,61 @@
+/* The panel's stylesheet first, then yours. Tailwind classes work in every file under src. */
+@import '@pterodactyl/sdk/theme-entry.css';
+
+:root {
+    --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-header: var(--font-sans);
+    --layout-content-width: 84rem;
+    --layout-sidebar-width: 16rem;
+}
+
+.dark {
+    --background: #14181f;
+    --foreground: #e6eaf0;
+    --card: #1d232d;
+    --card-foreground: #e6eaf0;
+    --popover: #283040;
+    --popover-foreground: #e6eaf0;
+    --secondary: #283040;
+    --secondary-foreground: #e6eaf0;
+    --muted: #1d232d;
+    --muted-foreground: #98a3b3;
+    --border: #303a4b;
+    --input: #283040;
+    --input-border: #3d485b;
+    --primary: #2f6fed;
+    --primary-foreground: #ffffff;
+    --accent: #5cc8ff;
+    --accent-foreground: #0c1a24;
+    --sidebar: #1a2029;
+    --terminal-background: #0f1319;
+}
+
+.light {
+    --background: #eef1f5;
+    --foreground: #1b2430;
+    --card: #ffffff;
+    --card-foreground: #1b2430;
+    --popover: #e3e8ef;
+    --popover-foreground: #1b2430;
+    --secondary: #dfe5ed;
+    --secondary-foreground: #1b2430;
+    --muted: #f6f8fa;
+    --muted-foreground: #566273;
+    --border: #cfd7e2;
+    --input: #ffffff;
+    --input-border: #b5c0ce;
+    --primary: #2f6fed;
+    --primary-foreground: #ffffff;
+    --accent: #1f62c9;
+    --accent-foreground: #ffffff;
+    --sidebar: #ffffff;
+    --terminal-background: #1b2430;
+    --terminal-foreground: #e6eaf0;
+}
+
+/* The owner picks the side under Admin, Themes, Settings. */
+@media (min-width: 64rem) {
+    [data-__ID__-menu='right'] .frame {
+        flex-direction: row-reverse;
+    }
+}

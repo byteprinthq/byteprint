@@ -1,0 +1,834 @@
+{
+ "sdk": "2.0.0",
+ "parts": [
+  {
+   "name": "account.apiKeys.create",
+   "kind": "block",
+   "about": "Make an API key",
+   "file": "views/account/ApiKeyCreate.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "account.apiKeys.list",
+   "kind": "block",
+   "about": "The API keys you have",
+   "file": "views/account/ApiKeyList.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "account.avatar",
+   "kind": "block",
+   "about": "Your picture",
+   "file": "views/account/AvatarCard.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "account.email",
+   "kind": "block",
+   "about": "Change the email address",
+   "file": "views/account/EmailCard.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "account.password",
+   "kind": "block",
+   "about": "Change the password",
+   "file": "views/account/PasswordCard.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "account.sshKeys.create",
+   "kind": "block",
+   "about": "Add an SSH key",
+   "file": "views/account/SshKeyCreate.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "account.sshKeys.list",
+   "kind": "block",
+   "about": "The SSH keys you have",
+   "file": "views/account/SshKeyList.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "account.twoFactor",
+   "kind": "block",
+   "about": "Turn two-factor on or off",
+   "file": "views/account/TwoFactorCard.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "activity.log",
+   "kind": "block",
+   "about": "The activity list",
+   "file": "views/activity/ActivityLog.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "app.search",
+   "kind": "block",
+   "about": "Search",
+   "file": "views/layout/Search.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "dashboard.serverCard",
+   "kind": "block",
+   "about": "One server in the list",
+   "file": "views/dashboard/ServerCard.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "dashboard.serverCard.address",
+   "kind": "block",
+   "about": "Its address",
+   "file": "views/dashboard/ServerCardAddress.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "dashboard.serverCard.identity",
+   "kind": "block",
+   "about": "Its name and description",
+   "file": "views/dashboard/ServerCardIdentity.tsx",
+   "export": "default",
+   "places": [
+    "dashboard.serverRow.name.after"
+   ]
+  },
+  {
+   "name": "dashboard.serverCard.metrics",
+   "kind": "block",
+   "about": "Its CPU, memory and disk",
+   "file": "views/dashboard/ServerCardMetrics.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "dashboard.serverList",
+   "kind": "block",
+   "about": "The list of servers",
+   "file": "views/dashboard/ServerList.tsx",
+   "export": "default",
+   "places": [
+    "dashboard.before",
+    "dashboard.after",
+    "dashboard.serverRow.before",
+    "dashboard.serverRow.metrics.after",
+    "dashboard.serverRow.after"
+   ]
+  },
+  {
+   "name": "layout.account",
+   "kind": "layout",
+   "about": "The frame of the account pages",
+   "file": "views/layout/AccountLayout.tsx",
+   "export": "default",
+   "places": [
+    "account.navigation.before",
+    "account.navigation.after"
+   ]
+  },
+  {
+   "name": "layout.admin",
+   "kind": "layout",
+   "about": "The frame of the admin area, with its menu",
+   "file": "views/layout/AdminLayout.tsx",
+   "export": "default",
+   "places": [
+    "panel.navigation.before",
+    "panel.navigation.after"
+   ]
+  },
+  {
+   "name": "layout.app",
+   "kind": "layout",
+   "about": "The frame around every page: menu, logo, search",
+   "file": "views/layout/AppLayout.tsx",
+   "export": "default",
+   "places": [
+    "nav.items.before",
+    "nav.items.after"
+   ]
+  },
+  {
+   "name": "layout.auth",
+   "kind": "layout",
+   "about": "The frame of the sign-in pages",
+   "file": "views/layout/AuthLayout.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "layout.server",
+   "kind": "layout",
+   "about": "The frame of a server's pages, with its menu",
+   "file": "views/layout/ServerLayout.tsx",
+   "export": "default",
+   "places": [
+    "server.navigation.before",
+    "server.navigation.after"
+   ]
+  },
+  {
+   "name": "page.account.activity",
+   "kind": "page",
+   "about": "What the account did",
+   "file": "views/activity/AccountActivityPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.account.api",
+   "kind": "page",
+   "about": "API keys",
+   "file": "views/account/ApiKeysPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.account.overview",
+   "kind": "page",
+   "about": "Account settings",
+   "file": "views/account/AccountOverview.tsx",
+   "export": "default",
+   "places": [
+    "account.overview.before",
+    "account.overview.after"
+   ]
+  },
+  {
+   "name": "page.account.ssh",
+   "kind": "page",
+   "about": "SSH keys",
+   "file": "views/account/SshKeysPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.auth.checkpoint",
+   "kind": "page",
+   "about": "The two-factor code",
+   "file": "views/auth/CheckpointPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.auth.login",
+   "kind": "page",
+   "about": "Sign in",
+   "file": "views/auth/LoginPage.tsx",
+   "export": "default",
+   "places": [
+    "auth.login.form.after"
+   ]
+  },
+  {
+   "name": "page.auth.password",
+   "kind": "page",
+   "about": "Forgot password",
+   "file": "views/auth/ForgotPasswordPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.auth.passwordReset",
+   "kind": "page",
+   "about": "Choose a new password",
+   "file": "views/auth/ResetPasswordPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.dashboard",
+   "kind": "page",
+   "about": "The first page after signing in",
+   "file": "views/dashboard/Dashboard.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.activity",
+   "kind": "page",
+   "about": "What happened on the server",
+   "file": "views/activity/ServerActivityPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.backups",
+   "kind": "page",
+   "about": "Backups",
+   "file": "views/server/backups/BackupsPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.console",
+   "kind": "page",
+   "about": "The console page",
+   "file": "views/server/console/ConsolePage.tsx",
+   "export": "default",
+   "places": [
+    "server.console.before",
+    "server.console.after"
+   ]
+  },
+  {
+   "name": "page.server.databases",
+   "kind": "page",
+   "about": "Databases",
+   "file": "views/server/databases/DatabasesPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.files",
+   "kind": "page",
+   "about": "The file manager page",
+   "file": "views/server/files/FilesPage.tsx",
+   "export": "default",
+   "places": [
+    "server.files.before",
+    "server.files.after"
+   ]
+  },
+  {
+   "name": "page.server.files.editor",
+   "kind": "page",
+   "about": "The page that edits one file",
+   "file": "views/server/files/EditorPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.network",
+   "kind": "page",
+   "about": "Addresses and ports",
+   "file": "views/server/network/NetworkPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.schedules",
+   "kind": "page",
+   "about": "Schedules",
+   "file": "views/server/schedules/SchedulesPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.schedules.detail",
+   "kind": "page",
+   "about": "One schedule",
+   "file": "views/server/schedules/ScheduleDetailPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.settings",
+   "kind": "page",
+   "about": "Server settings",
+   "file": "views/server/settings/SettingsPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.startup",
+   "kind": "page",
+   "about": "Startup settings",
+   "file": "views/server/startup/StartupPage.tsx",
+   "export": "default",
+   "places": [
+    "server.startup.form"
+   ]
+  },
+  {
+   "name": "page.server.users",
+   "kind": "page",
+   "about": "People with access",
+   "file": "views/server/users/UsersPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "page.server.users.create",
+   "kind": "page",
+   "about": "Give someone access",
+   "file": "views/server/users/CreateSubuserPage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.allocations",
+   "kind": "block",
+   "about": "The list of addresses and ports",
+   "file": "views/server/network/Allocations.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.backups",
+   "kind": "block",
+   "about": "The list of backups",
+   "file": "views/server/backups/BackupList.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.conflict",
+   "kind": "block",
+   "about": "The notice while a server is installed or suspended",
+   "file": "views/server/ServerConflict.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.databases",
+   "kind": "block",
+   "about": "The list of databases",
+   "file": "views/server/databases/Databases.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.debug",
+   "kind": "block",
+   "about": "Machine and server ID",
+   "file": "views/server/settings/ServerDebug.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.feature.eula",
+   "kind": "block",
+   "about": "Asks to accept the Minecraft EULA",
+   "file": "views/server/console/prompts/EulaPrompt.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.feature.gslToken",
+   "kind": "block",
+   "about": "Asks for a Steam server token",
+   "file": "views/server/console/prompts/GslTokenPrompt.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.feature.hytaleOauth",
+   "kind": "block",
+   "about": "Asks to sign in to Hytale",
+   "file": "views/server/console/prompts/HytaleOauthPrompt.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.feature.javaVersion",
+   "kind": "block",
+   "about": "Offers another Java version",
+   "file": "views/server/console/prompts/JavaVersionPrompt.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.feature.pidLimit",
+   "kind": "block",
+   "about": "Says the process limit was reached",
+   "file": "views/server/console/prompts/PidLimitPrompt.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.feature.steamDiskSpace",
+   "kind": "block",
+   "about": "Says the disk is full",
+   "file": "views/server/console/prompts/SteamDiskSpacePrompt.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.details",
+   "kind": "block",
+   "about": "Details of one file",
+   "file": "views/server/files/FileDetails.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.editor",
+   "kind": "block",
+   "about": "The file editor",
+   "file": "views/server/files/FileEditor.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.editor.actions",
+   "kind": "block",
+   "about": "Its save buttons",
+   "file": "views/server/files/FileEditorActions.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.editor.canvas",
+   "kind": "block",
+   "about": "Where the text is typed",
+   "file": "views/server/files/FileEditorCanvas.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.editor.language",
+   "kind": "block",
+   "about": "Its language choice",
+   "file": "views/server/files/FileEditorLanguage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.editor.notice",
+   "kind": "block",
+   "about": "Its notices",
+   "file": "views/server/files/FileEditorNotice.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.manager",
+   "kind": "block",
+   "about": "The file manager",
+   "file": "views/server/files/FileManager.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.files.manager.list",
+   "kind": "block",
+   "about": "Its list of files",
+   "file": "views/server/files/FileManagerList.tsx",
+   "export": "default",
+   "places": [
+    "server.files.rowActions"
+   ]
+  },
+  {
+   "name": "server.files.manager.selection",
+   "kind": "block",
+   "about": "The bar for selected files",
+   "file": "views/server/files/FileManagerSelection.tsx",
+   "export": "default",
+   "places": [
+    "server.files.selectionActions"
+   ]
+  },
+  {
+   "name": "server.files.manager.toolbar",
+   "kind": "block",
+   "about": "Its buttons: new, upload",
+   "file": "views/server/files/FileManagerToolbar.tsx",
+   "export": "default",
+   "places": [
+    "server.files.toolbar"
+   ]
+  },
+  {
+   "name": "server.graphs",
+   "kind": "block",
+   "about": "The graphs under the console",
+   "file": "views/server/console/Graphs.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.power",
+   "kind": "block",
+   "about": "Start, restart and stop",
+   "file": "views/server/console/Power.tsx",
+   "export": "default",
+   "places": [
+    "server.console.power.before",
+    "server.console.power.after"
+   ]
+  },
+  {
+   "name": "server.reinstall",
+   "kind": "block",
+   "about": "Reinstall the server",
+   "file": "views/server/settings/ServerReinstall.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.rename",
+   "kind": "block",
+   "about": "Change the name and description",
+   "file": "views/server/settings/ServerRename.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.schedule",
+   "kind": "block",
+   "about": "One schedule and its times",
+   "file": "views/server/schedules/ScheduleDetails.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.schedule.tasks",
+   "kind": "block",
+   "about": "The tasks of a schedule",
+   "file": "views/server/schedules/ScheduleTasks.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.schedules",
+   "kind": "block",
+   "about": "The list of schedules",
+   "file": "views/server/schedules/ScheduleList.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.sftp",
+   "kind": "block",
+   "about": "SFTP details",
+   "file": "views/server/settings/ServerSftp.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.startup.command",
+   "kind": "block",
+   "about": "The startup command",
+   "file": "views/server/startup/StartupCommand.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.startup.image",
+   "kind": "block",
+   "about": "The Docker image",
+   "file": "views/server/startup/StartupImage.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.startup.variables",
+   "kind": "block",
+   "about": "The startup variables",
+   "file": "views/server/startup/StartupVariables.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.stats",
+   "kind": "block",
+   "about": "The numbers beside the console",
+   "file": "views/server/console/Stats.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.subuserForm",
+   "kind": "block",
+   "about": "What a person may do",
+   "file": "views/server/users/SubuserForm.tsx",
+   "export": "default",
+   "places": [
+    "server.users.permissions.before"
+   ]
+  },
+  {
+   "name": "server.subusers",
+   "kind": "block",
+   "about": "The list of people with access",
+   "file": "views/server/users/SubuserList.tsx",
+   "export": "default",
+   "places": []
+  },
+  {
+   "name": "server.terminal",
+   "kind": "block",
+   "about": "The console itself",
+   "file": "views/server/console/Terminal.tsx",
+   "export": "default",
+   "places": []
+  }
+ ],
+ "places": [
+  "nav.items.before",
+  "nav.items.after",
+  "auth.login.before",
+  "auth.login.after",
+  "auth.login.form.after",
+  "auth.checkpoint.before",
+  "auth.checkpoint.after",
+  "auth.password.before",
+  "auth.password.after",
+  "auth.passwordReset.before",
+  "auth.passwordReset.after",
+  "dashboard.before",
+  "dashboard.after",
+  "dashboard.serverRow.before",
+  "dashboard.serverRow.after",
+  "dashboard.serverRow.name.after",
+  "dashboard.serverRow.metrics.after",
+  "account.navigation.before",
+  "account.navigation.after",
+  "account.overview.before",
+  "account.overview.after",
+  "account.api.before",
+  "account.api.after",
+  "account.ssh.before",
+  "account.ssh.after",
+  "account.activity.before",
+  "account.activity.after",
+  "server.navigation.before",
+  "server.navigation.after",
+  "server.console.before",
+  "server.console.power.before",
+  "server.console.power.after",
+  "server.console.after",
+  "server.files.before",
+  "server.files.after",
+  "server.files.toolbar",
+  "server.files.rowActions",
+  "server.files.selectionActions",
+  "server.files.editor.before",
+  "server.files.editor.after",
+  "server.databases.before",
+  "server.databases.after",
+  "server.schedules.before",
+  "server.schedules.after",
+  "server.schedules.detail.before",
+  "server.schedules.detail.after",
+  "server.users.before",
+  "server.users.after",
+  "server.users.create.before",
+  "server.users.create.after",
+  "server.users.permissions.before",
+  "server.backups.before",
+  "server.backups.after",
+  "server.network.before",
+  "server.network.after",
+  "server.startup.before",
+  "server.startup.after",
+  "server.startup.form",
+  "server.settings.before",
+  "server.settings.after",
+  "server.activity.before",
+  "server.activity.after",
+  "panel.navigation.before",
+  "panel.navigation.after",
+  "panel.overview.before",
+  "panel.overview.after",
+  "panel.users.before",
+  "panel.users.after",
+  "panel.users.create.before",
+  "panel.users.create.after",
+  "panel.users.detail.before",
+  "panel.users.detail.after",
+  "panel.locations.before",
+  "panel.locations.after",
+  "panel.locations.detail.before",
+  "panel.locations.detail.after",
+  "panel.nodes.before",
+  "panel.nodes.after",
+  "panel.nodes.create.before",
+  "panel.nodes.create.after",
+  "panel.nodes.detail.before",
+  "panel.nodes.detail.after",
+  "panel.nodes.detail.actions",
+  "panel.nodes.detail.about.before",
+  "panel.nodes.detail.about.after",
+  "panel.nodes.detail.settings.before",
+  "panel.nodes.detail.settings.after",
+  "panel.nodes.detail.configuration.before",
+  "panel.nodes.detail.configuration.after",
+  "panel.nodes.detail.allocations.before",
+  "panel.nodes.detail.allocations.after",
+  "panel.nodes.detail.tags.before",
+  "panel.nodes.detail.tags.after",
+  "panel.nodes.detail.servers.before",
+  "panel.nodes.detail.servers.after",
+  "panel.servers.before",
+  "panel.servers.after",
+  "panel.servers.create.before",
+  "panel.servers.create.after",
+  "panel.servers.detail.before",
+  "panel.servers.detail.after",
+  "panel.servers.detail.actions",
+  "panel.servers.detail.about.before",
+  "panel.servers.detail.about.after",
+  "panel.servers.detail.details.before",
+  "panel.servers.detail.details.after",
+  "panel.servers.detail.build.before",
+  "panel.servers.detail.build.after",
+  "panel.servers.detail.startup.before",
+  "panel.servers.detail.startup.after",
+  "panel.servers.detail.databases.before",
+  "panel.servers.detail.databases.after",
+  "panel.servers.detail.mounts.before",
+  "panel.servers.detail.mounts.after",
+  "panel.servers.detail.manage.before",
+  "panel.servers.detail.manage.after",
+  "panel.servers.detail.delete.before",
+  "panel.servers.detail.delete.after",
+  "panel.databaseHosts.before",
+  "panel.databaseHosts.after",
+  "panel.databaseHosts.create.before",
+  "panel.databaseHosts.create.after",
+  "panel.databaseHosts.detail.before",
+  "panel.databaseHosts.detail.after",
+  "panel.mounts.before",
+  "panel.mounts.after",
+  "panel.mounts.create.before",
+  "panel.mounts.create.after",
+  "panel.mounts.detail.before",
+  "panel.mounts.detail.after",
+  "panel.eggs.before",
+  "panel.eggs.after",
+  "panel.eggs.create.before",
+  "panel.eggs.create.after",
+  "panel.eggs.detail.before",
+  "panel.eggs.detail.after",
+  "panel.eggs.detail.actions",
+  "panel.users.detail.actions",
+  "panel.users.detail.form",
+  "panel.eggs.detail.configuration.before",
+  "panel.eggs.detail.configuration.after",
+  "panel.eggs.detail.tags.before",
+  "panel.eggs.detail.tags.after",
+  "panel.eggs.detail.variables.before",
+  "panel.eggs.detail.variables.after",
+  "panel.eggs.detail.script.before",
+  "panel.eggs.detail.script.after",
+  "panel.tags.before",
+  "panel.tags.after",
+  "panel.activity.before",
+  "panel.activity.after",
+  "panel.settings.before",
+  "panel.settings.after",
+  "panel.extensions.before",
+  "panel.extensions.after",
+  "panel.themes.before",
+  "panel.themes.after",
+  "panel.apiKeys.before",
+  "panel.apiKeys.after"
+ ]
+}

@@ -1,0 +1,19 @@
+info:
+  name: "Old Cats"
+  identifier: "oldcats"
+  description: "An extension written for v1, for the tests"
+  version: 1.4
+  target: "beta-2026-01"
+  author: "Nobody"
+
+admin:
+  view: "admin/view.blade.php"
+  controller: "admin/controller.php"
+
+dashboard:
+  components: "components"
+
+requests:
+  app: "app"
+  routers:
+    client: "routes/client.php"

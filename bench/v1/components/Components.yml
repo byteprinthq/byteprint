@@ -1,0 +1,6 @@
+Navigation:
+  Routes:
+    - { Name: "Cats", Path: "/cats", Type: "server", Component: "Cats", AdminOnly: "false" }
+Dashboard:
+  Serverlist:
+    BeforeContent: "Banner"

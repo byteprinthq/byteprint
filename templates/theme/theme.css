@@ -1,0 +1,36 @@
+/* The panel loads this file after its own, as it is: no build, no Node.
+   Change a colour, save, reload the page. Colours: #hex, rgb() or oklch(). */
+
+/* For both the dark and the light scheme. */
+:root {
+    --radius: 0.75rem;
+    --font-sans: system-ui, sans-serif;
+    --font-header: system-ui, sans-serif;
+}
+
+/* A second name after "-foreground" is always the text on that colour. */
+.dark {
+    --background: #14181f;
+    --foreground: #e6eaf0;
+    --card: #1d232d;
+    --card-foreground: #e6eaf0;
+    --popover: #283040;
+    --popover-foreground: #e6eaf0;
+    --secondary: #283040;
+    --secondary-foreground: #e6eaf0;
+    --muted: #1d232d;
+    --muted-foreground: #95a1b3;
+    --border: #323c4e;
+
+    /* Main buttons and what is selected. */
+    --primary: #2f6fed;
+    --primary-foreground: #ffffff;
+    /* Links, active tabs and small highlights. */
+    --accent: #5cc8ff;
+    --accent-foreground: #0d1117;
+
+    --terminal-background: #0e1116;
+}
+
+/* Single parts of the panel have names, for example:
+   [data-ui='button'], [data-ui='card'], [data-ui='dialog'], [data-ui='alert'] */

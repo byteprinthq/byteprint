@@ -1,0 +1,5 @@
+
+# A settings form under Admin, Extensions, without any code. In PHP: $byteprint->dbGet('{identifier}', 'greeting')
+settings:
+  - { key: greeting, label: "Greeting", type: text, default: "Hello", help: "Shown on the page." }
+  - { key: loud, label: "In capital letters", type: toggle, default: false }

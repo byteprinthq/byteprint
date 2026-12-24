@@ -1,0 +1,11 @@
+name: Something does not work
+description: A command, a page or an extension does not do what it should.
+body:
+  - type: textarea
+    attributes: { label: What happened, description: "What did you do, what did you expect, what came instead?" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What byp doctor says, description: "Run byp doctor and paste it. It holds no passwords.", render: text }
+  - type: input
+    attributes: { label: Versions, placeholder: "byp 0.3.0, panel 2.0.0, Debian 13, Docker or not" }
+    validations: { required: true }

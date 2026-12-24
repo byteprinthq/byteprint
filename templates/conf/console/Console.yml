@@ -1,0 +1,3 @@
+# php artisan __ID__:hello. Interval is a word such as hourly or daily, cron such as "*/5 * * * *", or empty.
+# When: "remove" runs it once, right before the extension is removed.
+- { Signature: "hello", Description: "Says hello", Path: "hello.php", Interval: "" }

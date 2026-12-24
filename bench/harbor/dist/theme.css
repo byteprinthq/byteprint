@@ -1,0 +1,72 @@
+/* Harbor, a theme for Pterodactyl v2. Loaded as it is, after the panel's own stylesheet. */
+:root {
+    --radius: 0.75rem;
+    --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-header: var(--font-sans);
+    --layout-content-width: 74rem;
+}
+
+[data-harbor-density='compact'] {
+    --spacing: 0.215rem;
+}
+
+.dark {
+    --background: #0c151d;
+    --foreground: #e4ebf0;
+    --card: #14212c;
+    --card-foreground: #e4ebf0;
+    --popover: #1e2f3d;
+    --popover-foreground: #e4ebf0;
+    --secondary: #1e2f3d;
+    --secondary-foreground: #e4ebf0;
+    --muted: #14212c;
+    --muted-foreground: #8fa3b3;
+    --sunken: #0a1118;
+    --border: #243747;
+    --input: #243747;
+    --input-border: #324a5d;
+    --primary: #f0a63c;
+    --primary-foreground: #1a1206;
+    --ring: #f0a63c;
+    --accent: #f0a63c;
+    --accent-foreground: #1a1206;
+    --destructive: #d9434f;
+    --destructive-foreground: #ffffff;
+    --chart-1: #55b8d6;
+    --chart-2: #f0a63c;
+    --chart-3: #8d9ff0;
+    --chart-4: #4fc08d;
+    --chart-5: #e5626c;
+    --terminal-background: #080e14;
+}
+
+.light {
+    --background: #f1efe9;
+    --foreground: #17242e;
+    --card: #ffffff;
+    --card-foreground: #17242e;
+    --popover: #e9e6de;
+    --popover-foreground: #17242e;
+    --secondary: #e4e0d6;
+    --secondary-foreground: #17242e;
+    --muted: #f7f5f0;
+    --muted-foreground: #586874;
+    --sunken: #e6e2d9;
+    --border: #d5d0c4;
+    --input: #ffffff;
+    --input-border: #bdb7a9;
+    --primary: #17506e;
+    --primary-foreground: #ffffff;
+    --ring: #17506e;
+    --accent: #17506e;
+    --accent-foreground: #ffffff;
+    --destructive: #b72f3b;
+    --destructive-foreground: #ffffff;
+    --chart-1: #1c7c9c;
+    --chart-2: #a9640a;
+    --chart-3: #4c5fc4;
+    --chart-4: #217a50;
+    --chart-5: #b72f3b;
+    --terminal-background: #14212c;
+    --terminal-foreground: #d8e0e6;
+}

@@ -1,0 +1,53 @@
+# The practice panel of byp lab. It only listens on this machine.
+name: byteprint-lab
+services:
+  database:
+    image: mariadb:11.4
+    environment:
+      MARIADB_PASSWORD: ${LAB_KEY}
+      MARIADB_ROOT_PASSWORD: ${LAB_KEY}
+      MARIADB_DATABASE: panel
+      MARIADB_USER: pterodactyl
+    volumes: ["db:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  cache:
+    image: redis:7.4-alpine
+  panel:
+    image: ghcr.io/pterodactyl/panel:v2.0.0
+    ports: ["127.0.0.1:58300:80"]
+    depends_on:
+      database: { condition: service_healthy }
+      cache: { condition: service_started }
+    volumes:
+      - "var:/app/var"
+      - "extensions:/app/extensions"
+      - "assets:/app/public/assets/extensions"
+      - "uploads:/app/storage/app"
+      - "logs:/app/storage/logs"
+    environment:
+      APP_URL: "http://localhost:58300"
+      APP_TIMEZONE: "UTC"
+      APP_SERVICE_AUTHOR: "lab@example.test"
+      APP_ENV: "production"
+      APP_DEBUG: "false"
+      APP_ENVIRONMENT_ONLY: "true"
+      DB_HOST: "database"
+      DB_PORT: "3306"
+      DB_DATABASE: "panel"
+      DB_USERNAME: "pterodactyl"
+      DB_PASSWORD: "${LAB_KEY}"
+      CACHE_STORE: "redis"
+      SESSION_DRIVER: "redis"
+      SESSION_CONNECTION: "sessions"
+      QUEUE_CONNECTION: "redis"
+      REDIS_HOST: "cache"
+      REDIS_QUEUE_RETRY_AFTER: "90"
+      MAIL_MAILER: "log"
+      RECAPTCHA_ENABLED: "false"
+      QUEUE_WORKER_ENABLED: "true"
+      SCHEDULER_ENABLED: "true"
+volumes: { db: {}, var: {}, extensions: {}, assets: {}, uploads: {}, logs: {} }

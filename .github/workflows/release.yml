@@ -1,0 +1,94 @@
+# A tag such as v0.3.0 builds byp for Linux and Windows, tries it on fresh machines and prepares the release everything is downloaded from.
+# Started by hand it does the same without a release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { runs-on: ubuntu-latest, target: x86_64-unknown-linux-musl, file: byp-linux-x86_64 }
+          - { runs-on: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, file: byp-linux-aarch64 }
+          - { runs-on: windows-latest, target: x86_64-pc-windows-msvc, file: byp-windows-x86_64.exe }
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -yqq musl-tools
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - if: github.ref_type == 'tag'
+        shell: bash
+        run: test "${GITHUB_REF_NAME#v}" = "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+      - run: cargo test --release --locked --target ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - shell: bash
+        run: mkdir out && cp target/${{ matrix.target }}/release/byp${{ runner.os == 'Windows' && '.exe' || '' }} out/${{ matrix.file }}
+      - uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.file }}", path: out/ }
+  pack:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { path: release, merge-multiple: true }
+      - name: The list, the install line and the checksums
+        run: |
+          chmod +x release/byp-linux-x86_64
+          python3 make-release.py "$PWD/release/byp-linux-x86_64"
+          grep -q "^    base=.*https://github.com/$GITHUB_REPOSITORY/releases/latest/download}" release/install.sh
+          cd release && { echo "# byp $(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -n 1)"; sha256sum byp-*; } > SHA256SUMS && cat SHA256SUMS
+      # Does nothing until docs/releasing.md was followed once. With a public key in the source, a release without its signature is stopped.
+      - name: Sign the checksums
+        env: { SIGNING_KEY: "${{ secrets.BYP_SIGNING_KEY }}" }
+        run: |
+          [ -s release-key.pub ] || { echo "Releases are not signed yet."; exit 0; }
+          [ "$SIGNING_KEY" ] || { echo "release-key.pub is there, but the secret BYP_SIGNING_KEY is not."; exit 1; }
+          umask 077; printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/key"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/key" -out release/SHA256SUMS.sig release/SHA256SUMS
+          rm -f "$RUNNER_TEMP/key"
+          openssl dgst -sha256 -verify release-key.pub -signature release/SHA256SUMS.sig release/SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with: { name: everything, path: release/ }
+  # The install line on machines that never saw byp, with a real panel: what an owner does, from the first line to taking it out.
+  try:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix: { runs-on: [ubuntu-latest, ubuntu-22.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: everything, path: release }
+      - run: bash bench/fresh.sh
+  publish:
+    needs: try
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: everything, path: release }
+      - name: The page of the release
+        run: |
+          at="https://github.com/$GITHUB_REPOSITORY"
+          {
+            printf 'Install, update and undo extensions and themes for Pterodactyl v2 with one command, and build your own.\n'
+            printf '\n![The page of Byteprint in the admin area](%s/raw/%s/art/page.webp)\n' "$at" "$GITHUB_REF_NAME"
+            printf '\n## Install\n\nOn the Linux machine your panel is on, installed directly or in Docker:\n\n    curl -fsSL %s/releases/latest/download/install.sh | sh\n' "$at"
+            printf '\n## What is in %s\n\n' "${GITHUB_REF_NAME#v}"
+            awk -v want="## ${GITHUB_REF_NAME#v}" '$0 == want || index($0, want " ") == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md | sed '/./,$!d' | head -14
+            printf '\n[Everything in this version](%s/blob/%s/CHANGELOG.md)\n' "$at" "$GITHUB_REF_NAME"
+            printf '\n## The files\n\n| File | For |\n|---|---|\n| `install.sh` | The install line. It chooses the right program and checks it |\n| `byp-linux-x86_64` | Linux on Intel and AMD |\n| `byp-linux-aarch64` | Linux on ARM |\n| `byp-windows-x86_64.exe` | Windows, for building extensions and for panels in Docker |\n| `SHA256SUMS` | The checksums of the programs |\n'
+            printf '\nBefore this release was made, GitHub installed it on fresh Ubuntu 22.04, 24.04 (ARM) and 26.04 machines with a real panel, and took it out again.\n'
+          } > "$RUNNER_TEMP/notes.md"
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" release/* --draft --title "Byteprint ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

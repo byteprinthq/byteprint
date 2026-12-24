@@ -1,0 +1,19 @@
+{
+  "id": "byteprint",
+  "name": "Byteprint",
+  "version": "__VERSION__",
+  "author": "Zrzur",
+  "description": "What is installed, what was changed, and everything you need to build for this panel.",
+  "icon": "puzzle",
+  "provider": "Byteprint\\Admin\\ByteprintProvider",
+  "autoload": { "Byteprint\\Admin\\": "src/" },
+  "requires": { "panel": "^2.0", "php": "^8.3", "sdk": "^2.0" },
+  "ui": {
+    "entry": "dist/client.js",
+    "mode": "native",
+    "prefix": "byp",
+    "screens": [
+      { "id": "main", "area": "admin", "path": "byteprint", "nav": { "label": "Byteprint", "icon": "puzzle", "order": 1000 } }
+    ]
+  }
+}

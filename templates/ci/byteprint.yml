@@ -1,0 +1,44 @@
+# Checks the extension after every push and keeps the finished .byp file under Actions, Artifacts.
+name: Byteprint
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # ---- Fill in these two lines, nothing else ----
+  BYP_FROM: ""      # the address byp is downloaded from, the same as in its install line, without /install.sh
+  BYP_SHA256: ""    # the line of byp-linux-x86_64 in SHA256SUMS at that address, only the long number
+  # -----------------------------------------------
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Get byp
+        run: |
+          if [ -z "$BYP_FROM" ] || [ -z "$BYP_SHA256" ]; then
+            echo "::error::Fill in BYP_FROM and BYP_SHA256 at the top of .github/workflows/byteprint.yml."
+            exit 1
+          fi
+          curl -fsSL --proto '=https' "$BYP_FROM/byp-linux-x86_64" -o "$RUNNER_TEMP/byp"
+          echo "$BYP_SHA256  $RUNNER_TEMP/byp" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/byp"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Check
+        run: byp validate
+      - name: Pack
+        run: byp package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: "*.byp"
+          if-no-files-found: error

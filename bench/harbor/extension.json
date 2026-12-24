@@ -1,0 +1,28 @@
+{
+  "id": "harbor",
+  "type": "theme",
+  "name": "Harbor",
+  "version": "1.0.0",
+  "description": "Calm deep blue by night, clean paper by day, with one warm colour.",
+  "author": "Zrzur",
+  "icon": "palette",
+  "requires": { "panel": "^2.0", "sdk": "^2.0" },
+  "theme": {
+    "stylesheet": "dist/theme.css",
+    "schemes": ["dark", "light"],
+    "settings": {
+      "corners": {
+        "type": "number", "label": "Round corners", "default": 0.75, "min": 0.25, "max": 1.25, "step": 0.25, "unit": "rem", "token": "--radius"
+      },
+      "density": {
+        "type": "select", "label": "Spacing", "default": "comfortable",
+        "options": { "comfortable": "Comfortable", "compact": "Compact" }, "attribute": "data-harbor-density"
+      },
+      "navigation": {
+        "type": "select", "label": "Server menu", "default": "side", "help": "Where the pages of a server are listed on wide screens.",
+        "options": { "side": "At the side", "top": "On top" }, "attribute": "data-sub-navigation"
+      },
+      "logo": { "type": "image", "label": "Logo", "token": "--brand-logo" }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+/* Only the panel's own colours, so the page follows every theme. The mark keeps its two. */
+.byp-page { display: flex; flex-direction: column; gap: 1.5rem; color: var(--foreground); }
+.byp-stack { display: flex; flex-direction: column; gap: 1.25rem; }
+.byp-head { display: flex; align-items: center; gap: 0.875rem; }
+.byp-head h1 { margin: 0; font-size: 1.5rem; line-height: 1.2; font-weight: 600; }
+.byp-head h1 span { margin-inline-start: 0.625rem; font-size: 0.8125rem; font-weight: 400; color: var(--muted-foreground); }
+.byp-head p { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--muted-foreground); }
+.byp-mark { width: 2.5rem; height: auto; flex: none; }
+.byp-mark-square { fill: #e0195f; }
+.byp-mark-piece { fill: #7a0e39; }
+.dark .byp-mark-piece { fill: #ffc4da; }
+
+.byp-tabs { display: flex; gap: 1.5rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.byp-tabs button, .byp-tabs .byp-tab-out { flex: none; padding: 0.625rem 0; font-size: 0.875rem; color: var(--muted-foreground); border-bottom: 2px solid transparent; cursor: pointer; transition: color 150ms, border-color 150ms; }
+.byp-tabs :is(button, .byp-tab-out):hover { color: var(--foreground); }
+.byp-tabs button[aria-selected='true'] { color: var(--foreground); font-weight: 600; border-color: var(--primary); }
+
+.byp-section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.byp-soft { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); }
+.byp-icon { flex: none; color: var(--muted-foreground); }
+
+.byp-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+.byp-fact dt { font-size: 0.8125rem; color: var(--muted-foreground); }
+.byp-fact dd { margin: 0.25rem 0 0; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+
+.byp-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex: none; background: var(--muted-foreground); }
+.byp-dot-good { background: var(--success); }
+.byp-dot-care { background: var(--warning); }
+.byp-dot-bad { background: var(--destructive); }
+
+.byp-list { list-style: none; margin: 0; padding: 0; }
+.byp-row { display: flex; align-items: center; gap: 0.875rem; padding: 0.75rem 0; }
+.byp-row + .byp-row { border-top: 1px solid var(--border); }
+.byp-row-text { flex: 1; min-width: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.byp-row-text p { margin: 0; }
+.byp-row-text strong { font-weight: 600; }
+.byp-row-text span { margin-inline-start: 0.5rem; font-size: 0.8125rem; color: var(--muted-foreground); }
+.byp-row-end { flex: none; display: flex; align-items: center; gap: 0.75rem; }
+
+.byp-command { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.byp-command > div { min-width: 0; }
+.byp-command code { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.byp-command p { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--muted-foreground); }
+.byp-main { flex: none; padding: 0.625rem 1.125rem; font-size: 0.875rem; font-weight: 600; text-decoration: none; border-radius: var(--radius, 0.5rem); background: var(--primary); color: var(--primary-foreground); cursor: pointer; transition: opacity 150ms, transform 100ms; }
+.byp-main:hover { opacity: 0.9; }
+.byp-main:active { transform: scale(0.96); }
+.byp-quiet { flex: none; color: inherit; text-decoration: none; padding: 0.375rem 0.75rem; font-size: 0.8125rem; border-radius: var(--radius, 0.5rem); border: 1px solid var(--border); cursor: pointer; transition: background-color 150ms, transform 100ms; }
+.byp-quiet:hover { background: var(--accent); color: var(--accent-foreground); }
+.byp-quiet:active { transform: scale(0.96); }
+.byp-link { align-self: flex-start; font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25rem; cursor: pointer; }
+
+.byp-names button { width: 100%; display: flex; flex-wrap: wrap; gap: 0.125rem 1rem; justify-content: space-between; padding: 0.5rem; text-align: start; border-radius: 0.5rem; cursor: pointer; transition: background-color 150ms; }
+.byp-names button:hover { background: var(--accent); color: var(--accent-foreground); }
+.byp-names code { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.byp-names span { font-size: 0.8125rem; opacity: 0.75; }
+
+.byp-page button:focus-visible, .byp-place:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.byp-place { display: inline-block; margin: 0.125rem; padding: 0.0625rem 0.375rem; font: 0.6875rem/1.4 ui-monospace, monospace; text-transform: none; letter-spacing: 0; color: var(--foreground); background: var(--card); border: 1px dashed var(--muted-foreground); border-radius: 0.375rem; cursor: copy; }
+@media (prefers-reduced-motion: reduce) { .byp-page button { transition: none; } }

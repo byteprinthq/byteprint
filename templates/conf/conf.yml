@@ -1,0 +1,45 @@
+# Everything your extension is made of. Leave out what you do not need.
+
+info:
+  name: "__NAME__"
+  identifier: "__ID__"            # never change this later
+  description: "Say in one sentence what it does."
+  version: "1.0.0"
+  target: "2.0"                   # the panel it is made for; {is_target} looks at it
+  author: "__AUTHOR__"
+  icon: "puzzle"                  # a name from lucide.dev/icons, or a PNG, JPEG or WebP file
+  website: ""
+  source: ""                      # where its code is
+  license: ""
+  keywords: ""                    # words to find it by: chat, alerts
+  flags: ""                       # ignorePlaceholders leaves words such as {identifier} alone
+
+admin:
+  view: "__admin.view__"          # HTML and PHP, shown under Admin
+  controller: "__admin.controller__"    # what happens when a form on that page is sent
+  css: ""                         # styles for that page
+  wrapper: ""                     # HTML on every page of the admin area
+
+dashboard:
+  components: "__dashboard.components__"        # React: new pages and additions, see Components.yml in it
+  css: ""
+  wrapper: ""                     # HTML on every page for everyone
+
+data:
+  directory: ""                   # files only your PHP can read
+  public: "__data.public__"       # files everyone can open at {webroot/public}
+  console: "__data.console__"     # commands and what runs by itself, see Console.yml in it
+
+requests:
+  views: "__requests.views__"     # more pages in HTML and PHP: view('{viewcontext}.name')
+  app: "__requests.app__"         # your PHP classes: namespace {appcontext}
+  routers:
+    client: "__requests.routers.client__"         # /api/client/extensions/{identifier}
+    server: "__requests.routers.server__"         # /api/client/servers/{server}/extensions/{identifier}, checks who may see the server
+    admin: ""                     # /api/admin/extensions/{identifier}, administrators only
+    application: ""               # /api/application/extensions/{identifier}, with an API key
+    web: "__requests.routers.web__"           # /extensions/{identifier}, open to everyone
+
+database:
+  migrations: "__database.migrations__"
+__SETTINGS__

@@ -1,0 +1,22 @@
+{
+  "autoload": {
+    "Announcements\\": "src/"
+  },
+  "description": "Shows a message of yours above the server list.",
+  "icon": "megaphone",
+  "id": "announcements",
+  "name": "Announcements",
+  "provider": "Announcements\\AnnouncementsProvider",
+  "requires": {
+    "panel": "^2.0",
+    "php": "^8.3",
+    "sdk": "^2.0"
+  },
+  "ui": {
+    "entry": "dist/client.js",
+    "mode": "native",
+    "prefix": "annc"
+  },
+  "version": "1.0.0",
+  "author": "Zrzur"
+}

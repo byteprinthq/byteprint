@@ -1,0 +1,14 @@
+# Your components, and where they go. Write the file name without .tsx.
+
+Navigation:
+  Routes:
+    # Type is server, account or admin. Without a Name the page is not in the menu.
+    - { Name: "__NAME__", Path: "/__ID__", Type: "server", Component: "Page", AdminOnly: "false" }
+
+Dashboard:
+  Serverlist:
+    BeforeContent: "Welcome"
+
+# Every place the panel has. All of them: byp parts places
+# Places:
+#   server.backups.before: "Welcome"
