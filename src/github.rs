@@ -82,7 +82,7 @@ fn ask(address: &str, missing: &str) -> Result<Vec<u8>, String> {
         if why.contains("404") {
             missing.into()
         } else if why.contains("403") || why.contains("429") {
-            "GitHub was asked too often from this address. Try again in an hour, or download the .byp file and install that.".into()
+            "GitHub was asked too often from this address. What is in the list installs by its name without that question, such as byp install saves. Or try again in an hour.".into()
         } else {
             why
         }
