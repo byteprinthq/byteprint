@@ -1,0 +1,16 @@
+# Every week and by hand: does the public install line still work for somebody who comes for the first time, with every published extension?
+name: From outside
+on:
+  workflow_dispatch:
+  schedule: [{ cron: "20 5 * * 1" }]
+permissions: { contents: read }
+jobs:
+  stranger:
+    strategy:
+      fail-fast: false
+      matrix: { runs-on: [ubuntu-latest, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash bench/outside.sh
