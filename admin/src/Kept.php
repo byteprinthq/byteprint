@@ -104,6 +104,10 @@ class Kept extends ExtensionManifestValidator
 
     private function write(): void
     {
+        // Taken away meanwhile, or this very request brought an older Byteprint that has no such class.
+        if (! class_exists(Quick::class) || (Quick::$gone ?? false)) {
+            return;
+        }
         $folder = rtrim((string) config('extensions.directory'), '/\\');
         $kept = array_filter($this->kept ?? [], static fn (string $id): bool => is_file($folder.'/'.$id.'/'.ExtensionManifest::FILENAME), ARRAY_FILTER_USE_KEY);
         ksort($kept);

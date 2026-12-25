@@ -41,9 +41,13 @@ class Quick
         }
     }
 
+    /** Set when this request took everything away: then nothing is written after it. */
+    public static bool $gone = false;
+
     /** Takes the line and the remembered descriptions away again. */
     public static function drop(Application $app): void
     {
+        self::$gone = true;
         try {
             $list = $app->getCachedPackagesPath();
             $text = is_file($list) ? (string) @file_get_contents($list) : '';

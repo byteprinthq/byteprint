@@ -43,6 +43,11 @@ const LOADING: &[&str] = &["var/.byteprint-database.json", "storage/.byteprint-d
 
 /// Folders the panel itself writes to.
 const WRITABLE: &str = "extensions public/assets/extensions storage bootstrap/cache";
+/// Only in folders named after their content: whatever lies elsewhere may change at the same address.
+const DATES: &str = r#"for d in public/assets/extensions/*/*/; do d=${d%/}; v=${d##*/}
+[ ${#v} = 64 ] && [ ! -L "$d" ] && [ ! -L "${d%/*}" ] || continue
+case $v in *[!a-f0-9]*) continue ;; esac
+TZ=UTC0 find "$d" -type f -exec touch -c -t 201601010000 {} + 2>/dev/null; done; true"#;
 
 #[derive(Debug, Clone)]
 pub enum Place {
@@ -613,6 +618,11 @@ case "$(supervisorctl status queue-worker 2>/dev/null)" in *FATAL*|*BACKOFF*) ;;
         self.worker("[ $KEEPER = systemctl ] && systemctl reset-failed $NAME 2>/dev/null; $KEEPER restart $NAME >/dev/null 2>&1 && echo started").is_some_and(|o| o.text().contains("started"))
     }
 
+    /// Gives the published files of the extensions an old date, as admin/src/Dates.php explains. Without it nothing is wrong, only slower.
+    pub fn settle_dates(&self) {
+        let _ = self.run(DATES, &[], &[], false, self.owner);
+    }
+
     /// How many files the panel needs to write belong to somebody else.
     pub fn foreign_files(&self) -> usize {
         let Some((uid, _)) = self.owner else { return 0 };
@@ -1094,6 +1104,23 @@ fn parse_table(text: &str) -> BTreeMap<String, Line> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn only_files_named_after_their_content_get_the_old_date() {
+        let top = std::env::temp_dir().join(format!("byp-dates-{}", std::process::id()));
+        let at = |name: &str| top.join("public/assets/extensions/a").join(name);
+        let good = "0a".repeat(32);
+        let files = [format!("{good}/client.js"), format!("{good}/deep/two words.css"), "_development".into(), "old.js".into(), format!("{}/x.js", "0g".repeat(32)), "0a0a/y.js".into()];
+        for file in &files {
+            std::fs::create_dir_all(at(file).parent().unwrap()).unwrap();
+            std::fs::write(at(file), "x").unwrap();
+        }
+        assert!(Command::new("sh").arg("-c").arg(DATES).current_dir(&top).status().unwrap().success());
+        let old = |file: &str| std::fs::metadata(at(file)).unwrap().modified().unwrap() == std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_451_606_400);
+        assert_eq!(files.iter().map(|f| old(f)).collect::<Vec<_>>(), [true, true, false, false, false, false]);
+        std::fs::remove_dir_all(&top).unwrap();
+    }
 
     #[test]
     fn reads_the_panel_table() {

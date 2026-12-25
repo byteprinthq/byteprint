@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3
+
+- Fixed: after `byp update` brought Byteprint's own section from 0.3.1 to 0.3.2, `byp undo` said "byteprint could not be put back" and left the
+  section switched off. The rest of the panel was not touched. If you see that, run `byp undo` a second time: it puts everything right
+- Fixed: after such an undo, `byp update` said "Everything is up to date" and left the section at the old version
+- The panel opens faster from the second visit on. Browsers asked again for every file of every extension at each visit, about a hundred with
+  everything installed. Now they keep them, and a new version of an extension still shows at once
+
 ## 0.3.2
 
 - A panel with many extensions answers about three times faster. The panel checked the description of every extension again on every

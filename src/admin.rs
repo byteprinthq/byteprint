@@ -23,6 +23,7 @@ pub fn package() -> Result<Package, String> {
         ("src/NoteCommand.php", include_str!("../admin/src/NoteCommand.php").into()),
         ("src/Quick.php", include_str!("../admin/src/Quick.php").into()),
         ("src/Kept.php", include_str!("../admin/src/Kept.php").into()),
+        ("src/Dates.php", include_str!("../admin/src/Dates.php").into()),
         ("early.php", include_str!("../admin/early.php").into()),
         ("routes/admin.php", include_str!("../admin/routes/admin.php").into()),
         ("dist/client.js", include_str!("../admin/dist/client.js").into()),
@@ -42,9 +43,9 @@ pub fn package() -> Result<Package, String> {
 }
 
 /// Whether the panel has the section from an earlier version of this program.
-pub fn older(panel: &Panel, store: &Store) -> bool {
-    store.memory.prints.contains_key(ID)
-        && panel.state().is_ok_and(|s| s.extensions.get(ID).is_some_and(|e| e.enabled && crate::directory::newer(env!("CARGO_PKG_VERSION"), &e.manifest.version)))
+pub fn older(panel: &Panel) -> bool {
+    // The name belongs to Byteprint, so the panel alone says it. byp forgets what it installed when that is undone.
+    panel.state().is_ok_and(|s| s.extensions.get(ID).is_some_and(|e| e.enabled && crate::directory::newer(env!("CARGO_PKG_VERSION"), &e.manifest.version)))
 }
 
 pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> Result<Value, String> {

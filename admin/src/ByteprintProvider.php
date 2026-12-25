@@ -2,6 +2,7 @@
 
 namespace Byteprint\Admin;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Pterodactyl\Extensions\ExtensionProvider;
 
 class ByteprintProvider extends ExtensionProvider
@@ -15,5 +16,8 @@ class ByteprintProvider extends ExtensionProvider
     {
         $this->registerCommands([NoteCommand::class]);
         $this->registerApiRoutes();
+        $this->registerSchedule(static function (Schedule $schedule): void {
+            $schedule->call(Dates::settle(...))->name('byteprint:dates')->everyTenMinutes();
+        });
     }
 }

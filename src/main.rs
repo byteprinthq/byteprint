@@ -399,7 +399,7 @@ fn main() -> ExitCode {
                     "update" => {
                         let done = ops::update(&panel, &mut store, &mut ui, &rest, &options);
                         // Byteprint's own section comes with this program, not from the list.
-                        if done.is_ok() && rest.is_empty() && !options.dry_run && admin::older(&panel, &store) && let Err(why) = admin::run(&panel, &mut store, &mut ui, &options) {
+                        if done.is_ok() && rest.is_empty() && !options.dry_run && admin::older(&panel) && let Err(why) = admin::run(&panel, &mut store, &mut ui, &options) {
                             ui.step(ui::Dot::Care, "Byteprint", &format!("its own section stayed as it was: {why}"));
                         }
                         done
@@ -422,6 +422,7 @@ fn main() -> ExitCode {
                     ui.quiet();
                     ui.step(ui::Dot::Good, "Queue", "the panel's worker had stopped and runs again");
                 }
+                panel.settle_dates();
                 admin::note(&panel, result.as_ref().ok().filter(|_| looked));
                 ui.quiet();
             }
