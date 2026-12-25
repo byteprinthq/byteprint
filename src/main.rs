@@ -396,7 +396,14 @@ fn main() -> ExitCode {
                     "install" => several(&rest, |what| ops::install(&panel, &mut store, &mut ui, what, &options)),
                     "theme" => ops::theme(&panel, &mut store, &mut ui, here, &options),
                     "kit" => ops::kit(&panel, &mut store, &mut ui, here, &options),
-                    "update" => ops::update(&panel, &mut store, &mut ui, &rest, &options),
+                    "update" => {
+                        let done = ops::update(&panel, &mut store, &mut ui, &rest, &options);
+                        // Byteprint's own section comes with this program, not from the list.
+                        if done.is_ok() && rest.is_empty() && !options.dry_run && admin::older(&panel, &store) && let Err(why) = admin::run(&panel, &mut store, &mut ui, &options) {
+                            ui.step(ui::Dot::Care, "Byteprint", &format!("its own section stayed as it was: {why}"));
+                        }
+                        done
+                    }
                     "settle" => ops::settle(&panel, &mut store, &mut ui, &options),
                     "undo" => ops::undo(&panel, &mut store, &mut ui, rest.first().map(String::as_str), &options),
                     "remove" => several(&rest, |id| ops::remove(&panel, &mut store, &mut ui, id, &options)),

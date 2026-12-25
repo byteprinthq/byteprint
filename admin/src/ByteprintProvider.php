@@ -8,6 +8,7 @@ class ByteprintProvider extends ExtensionProvider
 {
     public function register(): void
     {
+        Quick::keep($this->app);
     }
 
     public function boot(): void

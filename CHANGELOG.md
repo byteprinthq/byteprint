@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+- A panel with many extensions answers about three times faster. The panel checked the description of every extension again on every
+  request; with fifty extensions that was two thirds of the work of each answer. Byteprint now remembers what the panel's own check
+  said until a description, the panel or PHP changes. Switching Byteprint off takes this away again
+- `byp update` also brings Byteprint's own section in the panel to the version of `byp`. Before, only `byp admin` did
+
 ## 0.3.1
 
 First public version.

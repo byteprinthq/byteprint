@@ -21,6 +21,9 @@ pub fn package() -> Result<Package, String> {
         ("extension.json", include_str!("../admin/extension.json").replace("__VERSION__", version)),
         ("src/ByteprintProvider.php", include_str!("../admin/src/ByteprintProvider.php").into()),
         ("src/NoteCommand.php", include_str!("../admin/src/NoteCommand.php").into()),
+        ("src/Quick.php", include_str!("../admin/src/Quick.php").into()),
+        ("src/Kept.php", include_str!("../admin/src/Kept.php").into()),
+        ("early.php", include_str!("../admin/early.php").into()),
         ("routes/admin.php", include_str!("../admin/routes/admin.php").into()),
         ("dist/client.js", include_str!("../admin/dist/client.js").into()),
         ("dist/client.css", include_str!("../admin/dist/client.css").into()),
@@ -36,6 +39,12 @@ pub fn package() -> Result<Package, String> {
         zip.write_all(bytes).map_err(|e| e.to_string())?;
     }
     Package::from_archive(zip.finish().map_err(|e| e.to_string())?.into_inner())
+}
+
+/// Whether the panel has the section from an earlier version of this program.
+pub fn older(panel: &Panel, store: &Store) -> bool {
+    store.memory.prints.contains_key(ID)
+        && panel.state().is_ok_and(|s| s.extensions.get(ID).is_some_and(|e| e.enabled && crate::directory::newer(env!("CARGO_PKG_VERSION"), &e.manifest.version)))
 }
 
 pub fn run(panel: &Panel, store: &mut Store, ui: &mut Ui, options: &Options) -> Result<Value, String> {
