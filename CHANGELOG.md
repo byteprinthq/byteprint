@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.4.0
+## 0.4.1
+
+0.4.0 was never published: this is the first version with what follows.
 
 - **From 1.x to 2.x.** `byp move` takes a panel from 1.12 or newer to 2.x on the same machine, in a folder or in Docker. It prepares and
   rehearses that on a copy beside the running panel, asks, and the panel is only off for the switch. If anything is not as it was before,
@@ -20,7 +22,7 @@
   page Byteprint says which one and why. `byp doctor` finds it from outside when even that page cannot open
 - Fixed: with a panel in Docker, 0.3.1 and 0.3.2 could stand still without a word, on `byp install` for example, when Docker lost
   the end of what `byp` handed over. That can happen on a busy machine. Nothing waits for that end any more.
-  If it catches you on the way to 0.4.0: press Ctrl C and run the same command again
+  If it catches you on the way to 0.4.1: press Ctrl C and run the same command again
 - `byp` is never silent for long: when nothing has moved for a minute, it says what it waits for, how long already, and whether the panel is
   closed meanwhile. A call that only looks ends after ten minutes without an answer
 - `byp doctor` compares what every extension uses with what this panel and this PHP have, and names what is gone, where it is used and

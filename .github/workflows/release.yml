@@ -1,5 +1,5 @@
 # A tag such as v0.3.0 builds byp for Linux and Windows, tries it on fresh machines and prepares the release everything is downloaded from.
-# Started by hand it does the same without a release.
+# Started by hand it does the same without a release, also on a tag. Do that before the tag: a tag that is public stays where it is.
 name: Release
 on:
   push:
@@ -70,7 +70,7 @@ jobs:
       - run: bash bench/fresh.sh
   publish:
     needs: try
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
