@@ -1,0 +1,8 @@
+[Unit]
+Description=Apache
+
+[Service]
+ExecStart=/usr/sbin/apache2ctl -DFOREGROUND
+ExecReload=/usr/sbin/apache2ctl graceful
+[Install]
+WantedBy=multi-user.target

@@ -54,6 +54,7 @@ impl Ui {
 
     /// Shows that something is going on until the next line is written.
     pub fn busy(&self, text: &str) {
+        crate::still::doing(text);
         self.quiet();
         if self.json || !self.color {
             return;
@@ -100,6 +101,7 @@ impl Ui {
     }
 
     pub fn step(&mut self, dot: Dot, label: &str, value: &str) {
+        crate::still::doing(&format!("What comes after \"{label}\""));
         self.line(&format!("{} {} {value}", self.dot(&dot), self.soft(&format!("{label:<10}"))));
         let state = match dot {
             Dot::Good => "ok",
@@ -175,7 +177,10 @@ impl Ui {
         print!("{question} {} ", self.soft("[y/N]"));
         let _ = std::io::stdout().flush();
         let mut answer = String::new();
-        std::io::stdin().read_line(&mut answer).is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
+        crate::still::asking();
+        let read = std::io::stdin().read_line(&mut answer);
+        crate::still::moved();
+        read.is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
     }
 
     pub fn finish(&mut self, command: &str, result: &Result<Value, String>) {

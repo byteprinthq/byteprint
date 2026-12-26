@@ -1,7 +1,8 @@
 #!/bin/sh
-# Byteprint, by Zrzur. Installs the byp command.
+# Byteprint, by Zrzur. Installs the byp command, the page Byteprint in the admin area, all extensions of the list and the theme Roost.
 #   curl -fsSL https://github.com/byteprinthq/byteprint/releases/latest/download/install.sh | sh
-#   curl -fsSL https://github.com/byteprinthq/byteprint/releases/latest/download/install.sh | sh -s -- --kit starter      everything in one step
+#   curl -fsSL https://github.com/byteprinthq/byteprint/releases/latest/download/install.sh | sh -s -- --kit starter      only one kit
+#   … | sh -s -- --only-tool      no extensions, no theme        … | sh -s -- --no-theme      your panel keeps its look
 #   curl -fsSL https://github.com/byteprinthq/byteprint/releases/latest/download/install.sh | sh -s -- --remove
 set -eu
 
@@ -11,13 +12,15 @@ main() {
     list=${BYP_BASE:+$base/list.json}
     list=${list:-https://raw.githubusercontent.com/byteprinthq/list/main/list.json}
     target=/usr/local/bin/byp
-    kit='' panel='' remove=''
+    kit='' panel='' remove='' only='' theme=''
     while [ $# -gt 0 ]; do
         case $1 in
             --kit) kit=${2:?"--kit needs a name"}; shift ;;
             --panel) panel=${2:?"--panel needs a place"}; shift ;;
+            --only-tool) only=--only-tool ;;
+            --no-theme) theme=--no-theme ;;
             --remove) remove=yes ;;
-            *) stop "$1 is not known. Use --kit NAME, --panel PLACE or --remove." ;;
+            *) stop "$1 is not known. Use --kit NAME, --only-tool, --no-theme, --panel PLACE or --remove." ;;
         esac
         shift
     done
@@ -83,14 +86,19 @@ main() {
     [ -z "$panel" ] || set -- "$@" --panel "$panel"
     if ! $sudo "$target" info "$@"; then
         say ""
-        say "byp is installed. Once you know where the panel is:"
+        say "byp is installed. If the panel is somewhere else:"
         say "  ${sudo:+sudo }byp info --panel /path/to/panel --remember"
         return
     fi
-    # Its own section in the admin area. byp works without it too.
-    $sudo "$target" admin --yes || say "The section in the admin area can be added later: ${sudo:+sudo }byp admin"
-    if [ "$kit" ]; then
+    # The first time: its page in the admin area, the extensions and the theme. On a panel that has the page already, only the page is renewed.
+    had=''; $sudo "$target" list --json 2>/dev/null </dev/null | grep -q '"id": *"byteprint"' && had=yes
+    set -- admin --yes $only $theme
+    [ -z "$kit" ] || set -- "$@" --kit "$kit"
+    $sudo "$target" "$@" || { say "byp is installed. The rest can be added later: ${sudo:+sudo }byp admin"; [ -z "$kit" ] || return 1; }
+    if [ "$kit" ] && [ "$had" ]; then
         $sudo "$target" kit "$kit" --yes
+    elif [ "$kit" ]; then
+        return
     elif [ -t 1 ] && (: </dev/tty) 2>/dev/null; then
         $sudo "$target" </dev/tty
     else

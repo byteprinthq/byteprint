@@ -4,6 +4,7 @@ mod admin;
 mod backup;
 mod bare;
 mod color;
+mod compose;
 mod conf;
 mod convert;
 mod dev;
@@ -13,15 +14,22 @@ mod home;
 mod lab;
 mod lists;
 mod menu;
+mod moving;
+mod needs;
 mod ops;
 mod package;
 mod panel;
 mod print;
 mod project;
 mod renew;
+mod site;
+mod standin;
+mod still;
 mod store;
 mod style;
 mod ui;
+mod v1;
+mod whole;
 
 use ops::Options;
 use panel::Panel;
@@ -48,6 +56,9 @@ const HELP: &[(&str, &str)] = &[
     ("doctor --fix", "Repair what byp can repair by itself."),
     ("backup [folder]", "Everything in one file: database, keys, extensions, uploads."),
     ("backup restore <file>", "Bring the panel back to that backup."),
+    ("move", "Take a panel 1.x to 2.x on this machine, rehearsed on a copy first."),
+    ("move back", "Bring the old panel back, also after a move that was cut off."),
+    ("move away", "Delete what a move left over, when all is well."),
     ("theme [name or file]", "See the themes, or change the look for everyone."),
     ("kit [name or file]", "Install a whole setup in one step."),
     ("kit save <file>", "Write your setup to a file for the next panel."),
@@ -56,7 +67,7 @@ const HELP: &[(&str, &str)] = &[
     ("info", "Your panel at a glance."),
     ("self-update", "Get the newest byp."),
     ("debug [lines]", "The last lines of the panel's own log."),
-    ("admin", "Give Byteprint its own section in the panel's admin area."),
+    ("admin", "Give Byteprint its own section in the panel's admin area, the first time with the theme Roost."),
 ];
 
 const BUILD: &[(&str, &str)] = &[
@@ -79,6 +90,8 @@ const FLAGS: &[(&str, &str)] = &[
     ("--dry-run", "Check only, change nothing."),
     ("--yes", "Agree to questions, for scripts."),
     ("--wait", "Wait while another byp is changing the panel, 15 minutes at most."),
+    ("--look", "With move: only look and say what is in the way."),
+    ("--to <version>", "With move: the version of 2.x to go to."),
     ("--with-database", "With undo: also put the database back."),
     ("--allow-design", "Install although it repaints the panel."),
     ("--new-source", "Take an extension from another place than before. --yes does not cover that."),
@@ -86,6 +99,10 @@ const FLAGS: &[(&str, &str)] = &[
     ("--with-key", "With backup restore: take over the keys of the backup."),
     ("--other-version", "With backup restore: use one of another panel version."),
     ("--half", "With backup restore: use a copy byp made while the database may have been only half there."),
+    ("--cut-off", "With undo: go back over everything that was cut off half way."),
+    ("--no-theme", "With admin, the first time: without the theme Roost."),
+    ("--kit <name>", "With admin, the first time: only this kit, not everything."),
+    ("--only-tool", "With admin, the first time: no extensions and no theme."),
     ("--panel <where>", "A folder, or docker:NAME."),
     ("--lab", "Use the practice panel of byp lab."),
     ("--url <address>", "Where the panel opens, for the health check."),
@@ -107,6 +124,13 @@ const SAME: &[(&str, &str)] = &[
 /// Finds the panel. With several, asks once and remembers the answer.
 fn open(place: Option<String>, url: Option<String>, ui: &Ui, config: &mut Config) -> Result<Panel, String> {
     let found = Panel::find(place.as_deref(), url.clone());
+    let known = found.as_ref().ok().map(|p| match &p.place {
+        panel::Place::Host(folder) => folder.clone(),
+        panel::Place::Docker(name) => format!("docker:{name}"),
+    });
+    if let Some(why) = moving::unfinished(known.as_deref().or(place.as_deref())) {
+        return Err(why);
+    }
     if found.is_ok() || place.is_some() || !menu::possible() {
         return found;
     }
@@ -146,13 +170,14 @@ fn several(names: &[String], mut run: impl FnMut(&str) -> Result<serde_json::Val
 
 fn main() -> ExitCode {
     let mut words: Vec<String> = Vec::new();
-    let mut options = Options { dry_run: false, yes: false, with_database: false, allow_design: false, new_source: false, own: false, with_key: false, other_version: false, half: false, directory: std::env::var("BYP_DIRECTORY").ok() };
+    let mut options = Options { dry_run: false, yes: false, with_database: false, allow_design: false, new_source: false, own: false, with_key: false, other_version: false, half: false, no_theme: false, only_tool: false, kit: None, directory: std::env::var("BYP_DIRECTORY").ok() };
     if std::env::args().skip(1).any(|a| a == "--lab") || std::env::args().nth(1).is_some_and(|w| matches!(w.trim_start_matches('-'), "dev" | "watch" | "w" | "build" | "b" | "lab")) {
         store::building();
     }
     let mut config = Config::load();
     let (mut find, mut fix, mut once, mut remember, mut template, mut kind) = (false, false, false, false, None, None);
-    let (mut ci, mut source) = (false, None);
+    let (mut ci, mut source, mut cut_off) = (false, None, false);
+    let (mut look, mut to) = (false, None);
     let (mut all, mut json, mut no_color, mut help) = (false, false, false, false);
     let mut place = std::env::var("BYP_PANEL").ok();
     let mut url = std::env::var("BYP_URL").ok();
@@ -179,10 +204,14 @@ fn main() -> ExitCode {
             "--with-key" => options.with_key = true,
             "--other-version" => options.other_version = true,
             "--half" => options.half = true,
+            "--no-theme" => options.no_theme = true,
+            "--only-tool" => options.only_tool = true,
             "--all" => all = true,
             "--find" => find = true,
             "--fix" => fix = true,
+            "--cut-off" => cut_off = true,
             "--once" => once = true,
+            "--look" => look = true,
             "--ci" => ci = true,
             "--lab" => place = Some(lab::place()),
             "--remember" => remember = true,
@@ -190,13 +219,15 @@ fn main() -> ExitCode {
             "--no-color" => no_color = true,
             "--help" | "-h" => help = true,
             "--version" | "-V" => words.insert(0, "version".into()),
-            "--panel" | "--url" | "--directory" | "--template" | "--type" | "--source" => {
+            "--panel" | "--kit" | "--url" | "--directory" | "--template" | "--type" | "--source" | "--to" => {
                 value = value.or_else(|| args.next()).filter(|v| !v.starts_with("--"));
                 if value.is_none() {
                     problem = Some(format!("{flag} needs a value."));
                 }
                 match flag.as_str() {
                     "--panel" => place = value,
+                    "--to" => to = value,
+                    "--kit" => options.kit = value,
                     "--url" => url = value,
                     "--template" => template = value,
                     "--type" => kind = value,
@@ -265,6 +296,10 @@ fn main() -> ExitCode {
         "backup" => Err("For example: byp backup /root, or byp backup restore <file>".into()),
         "on" | "off" if all && rest.is_empty() => Ok(()),
         "on" | "off" | "remove" => one("player-manager").map(|_| ()),
+        "move" if rest.is_empty() || (rest.len() == 1 && matches!(rest[0].as_str(), "back" | "away")) => Ok(()),
+        "move" => Err("It is byp move, byp move back or byp move away.".into()),
+        _ if look || to.is_some() => Err("--look and --to belong to byp move.".into()),
+        "undo" if cut_off && !rest.is_empty() => Err("Either one point, or --cut-off for everything that was cut off.".into()),
         "undo" if rest.len() < 2 => Ok(()),
         "undo" => Err("One at a time, please.".into()),
         "update" => Ok(()),
@@ -338,10 +373,12 @@ fn main() -> ExitCode {
     let place = place.or(config.panel.clone());
     options.directory = options.directory.take().or(config.directory.clone());
     options.own = command == "dev";
+    still::doing(&format!("byp {command}"));
     let result = match command.as_str() {
         "validate" => dev::validate(&mut ui, here),
         "init" => dev::init(&mut ui, rest.first().map(String::as_str), template.as_deref(), ci),
         "convert" => convert::run(&mut ui, here),
+        "move" => moving::run(&mut ui, rest.first().map(String::as_str), place.as_deref(), url, &moving::Wish { look: look || options.dry_run, yes: options.yes, to }),
         "parts" => project::parts(&ui, rest.first().map(String::as_str)),
         "lab" => lab::run(&mut ui, rest.first().map(String::as_str)),
         "take" => project::take(&mut ui, here),
@@ -353,6 +390,7 @@ fn main() -> ExitCode {
         "kit" if rest.is_empty() => ops::kits(&ui, &options),
         "self-update" => renew::run(&mut ui, &config, &options),
         _ => open(place, url, &ui, &mut config).and_then(|panel| {
+            standin::may(&command, command == "doctor" && !fix)?;
             // These only look, but what they see may be half a database.
             if (matches!(command.as_str(), "query" | "debug" | "ready") || (command == "kit" && rest.len() == 2) || (command == "theme" && rest.is_empty())) && let Ok(store) = Store::open(&panel, false) {
                 ops::mention_half(&panel, &store, &mut ui);
@@ -385,7 +423,7 @@ fn main() -> ExitCode {
                 }
                 match command.as_str() {
                     "info" => ops::info(&panel, &ui),
-                    "list" => ops::list(&panel, &ui),
+                    "list" => ops::list(&panel, &store, &ui),
                     "doctor" if find => ops::find(&panel, &mut store, &mut ui),
                     "doctor" if fix => ops::fix(&panel, &mut store, &mut ui, &options),
                     "doctor" => ops::doctor(&panel, &store, &mut ui, &options),
@@ -405,6 +443,7 @@ fn main() -> ExitCode {
                         done
                     }
                     "settle" => ops::settle(&panel, &mut store, &mut ui, &options),
+                    "undo" if cut_off => ops::undo_cut_off(&panel, &mut store, &mut ui, &options),
                     "undo" => ops::undo(&panel, &mut store, &mut ui, rest.first().map(String::as_str), &options),
                     "remove" => several(&rest, |id| ops::remove(&panel, &mut store, &mut ui, id, &options)),
                     on_off if all => ops::turn_all(&panel, &mut store, &mut ui, on_off == "on", &options),
@@ -426,9 +465,11 @@ fn main() -> ExitCode {
                 admin::note(&panel, result.as_ref().ok().filter(|_| looked));
                 ui.quiet();
             }
+            standin::reopen(&panel, &mut ui, result.is_ok() && !options.dry_run && (matches!(command.as_str(), "off" | "undo" | "remove") || (command == "doctor" && (find || fix))));
             result
         }),
     };
+    standin::close();
     ui.finish(&command, &result);
     match result {
         Ok(_) => ExitCode::SUCCESS,

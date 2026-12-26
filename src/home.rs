@@ -85,7 +85,7 @@ pub fn run(panel: &Panel, ui: &mut Ui, options: &Options) -> Result<Value, Strin
 
 /// Does what settles a database that is half there. It asks before it does.
 fn finish(panel: &Panel, ui: &mut Ui, options: &Options) {
-    let options = Options { with_database: true, directory: options.directory.clone(), ..*options };
+    let options = Options { with_database: true, directory: options.directory.clone(), kit: None, ..*options };
     let done = ops::enter(panel, ui, true).and_then(|mut s| match s.half() {
         Some(half) if half.is_restore() => {
             let file = half.way().trim_start_matches("byp backup restore ").to_string();

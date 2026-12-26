@@ -1,4 +1,4 @@
-"""Runs byp against the real test panel. Usage: python e2e.py <byp> <safety|data|setup|build|themes|admin|conf|conf2|v1|tutorial|recipes|owners|stops|over|leftovers|github|review|names> [project]   (panel: up.sh)"""
+"""Runs byp against the real test panel. Usage: python e2e.py <byp> <safety|data|setup|build|themes|admin|conf|conf2|v1|tutorial|recipes|owners|stops|over|leftovers|github|review|names|whole|cutoff|killed|all> [project]   (panel: up.sh)"""
 import atexit
 import base64
 import hashlib
@@ -668,11 +668,11 @@ def review():
     check("doctor does not call a running command cut off", said and not any("never came to its end" in t for t in said) and any("right now" in t for t in said), [said[-2:], out[-500:]])
     other = {"BYP_HOME": tempfile.mkdtemp(prefix="byp-e2e-")}
     p = subprocess.Popen([BYP, "remove", "notes", "--yes", "--json"], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    c = 0
-    while p.poll() is None and c != 3:
-        c, r = byp("theme", "classic", env=other)
-    p.wait()
-    check("two people with folders of their own do not work at the same time", c == 3, r)
+    # The first must have the panel before the second asks. Otherwise the second can win, the first is refused, and notes stays for the next step.
+    while p.poll() is None and not box("pgrep -f 'LOCK_E[X]'").strip():
+        time.sleep(0.05)
+    c, r = byp("theme", "classic", env=other)
+    check("two people with folders of their own do not work at the same time", c == 3 and p.wait() == 0 and "notes" not in exts(), [c, r, p.wait()])
 
     # 9. Cut off at the second extension of a kit
     lst = pathlib.Path(HOME) / "two.json"
@@ -1226,10 +1226,10 @@ def noted(key):
 
 
 def admin():
-    c, r = byp("admin")
+    c, r = byp("admin", "--only-tool")
     check("the section is installed", c == 0 and exts()["byteprint"][1:] == (True, ""), r)
     check("it knows its own arrival", noted("state")["points"][0]["command"] == "install byteprint", noted("state"))
-    c, r = byp("admin")
+    c, r = byp("admin", "--only-tool")
     check("a second time changes nothing", c == 0 and r["data"]["changed"] is False, r)
     byp("install", HERE.parent / "extensions/announcements")
     byp("off", "announcements")
@@ -1242,7 +1242,9 @@ def admin():
     check("it is no part of a kit", c != 0 and "nothing to save" in r["error"], r)
 
     codes = subprocess.run(["docker", "exec", "-i", "-u", "nginx", BOX, "php"], input=(HERE / "who.php").read_text(encoding="utf-8"), capture_output=True, text=True, encoding="utf-8").stdout
-    check("only administrators may read it", codes == "200 403 401", codes)
+    answers = [line.split(" ", 3) for line in codes.splitlines()]
+    check("only administrators may read it", answers[:3] == [["200", "403", "401", name] for name in ("notes", "icons", "one/byteprint")], codes)
+    check("nobody gets out of the folder of an extension", len(answers) == 9 and all(a[0] == "404" and "200" not in a[:3] for a in answers[3:]), codes)
     byp("remove", "announcements")
     c, r = byp("remove", "byteprint")
     check("it can be taken out", c == 0 and "byteprint" not in exts(), r)
@@ -1386,7 +1388,215 @@ def owners():
     shutil.rmtree(keep)
 
 
-{"admin": admin, "owners": owners, "conf": conf, "conf2": conf2, "v1": v1, "tutorial": tutorial, "recipes": recipes, "safety": safety, "stops": stops, "over": over, "leftovers": leftovers, "github": github, "review": review, "names": names, "data": data, "setup": setup, "build": build, "themes": themes}[PART]()
-check("nothing left in /tmp, panel up", box("ls -d /tmp/byteprint.* 2>/dev/null") == "" and up())
+REAL = "https://raw.githubusercontent.com/byteprinthq/list/main/list.json"
+
+
+def listing(folder, names, spoil=()):
+    """A list of test packages in a folder of this machine."""
+    entries = []
+    for name in names:
+        data = f(name).read_bytes()
+        manifest = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("extension.json"))
+        (folder / f"{name}.byp").write_bytes(data)
+        entries.append({"id": manifest["id"], "name": manifest["name"], "version": manifest["version"], "panel": manifest["requires"].get("panel"),
+                        "file": f"{name}.byp", "sha256": "0" * 64 if name in spoil else hashlib.sha256(data).hexdigest()})
+    (folder / "list.json").write_text(json.dumps({"format": 1, "extensions": entries, "kits": [{"id": "small", "name": "Small", "extensions": ["needs-good"]}]}), encoding="utf-8")
+    return folder / "list.json"
+
+
+def whole():
+    """Everything in one step: what does not work stays out, one way back, and nothing by surprise later."""
+    here = pathlib.Path(tempfile.mkdtemp())
+    away = {"BYP_DIRECTORY": "https://127.0.0.1:9/list.json"}
+    c, r = byp("admin", "--yes", env=away)
+    check("without the list the tool is there all the same", c == 0 and set(exts()) == {"byteprint"} and r["data"]["missing"], r)
+    check("and the look is the panel's own", noted("state")["points"][0]["command"] == "install byteprint")
+    byp("remove", "byteprint")
+
+    # needs-good comes before good in the list, one file is not the listed one, one throws at every start, one breaks in its migration.
+    mine = {"BYP_DIRECTORY": str(listing(here, ["needs-good", "good", "notes", "throws", "bad-migration", "wrong-panel", "root-one"], spoil=["root-one"]))}
+    c, r = byp("admin", "--dry-run", env=mine)
+    check("a dry run says it and changes nothing", c == 0 and r["data"]["disk"] > 0 and exts() == {}, r)
+    c, r = byp("admin", "--yes", env=mine)
+    out = dict(r["data"]["left_out"]) if c == 0 else {}
+    check("what works is in", c == 0 and set(exts()) == {"byteprint", "good", "needs-good", "notes"} and up(), [r, exts()])
+    check("the rest is named", set(out) == {"throws", "bad-migration", "wrong-panel", "root-one", "roost"} and "not made for panel" in out["wrong-panel"] and "not the listed one" in out["root-one"], out)
+    check("one point for all of it", len([p for p in byp("history")[1]["data"]["points"] if p["command"] == "kit everything" and p["result"] == "done"]) == 1)
+    check("the page knows it", noted("state")["points"][0]["result"] == "done" and noted("state")["cut"] == [], noted("state"))
+
+    # Something new in the list, and something the owner took out
+    byp("remove", "notes")
+    mine = {"BYP_DIRECTORY": str(listing(here, ["needs-good", "good-1.1.0", "notes", "root-two"]))}
+    c, r = byp("update", "--dry-run", env=mine)
+    check("an update names what is new first", c == 0 and r["data"]["new"] == ["root-two"], r)
+    c, r = byp("update", env=mine)
+    now = exts()
+    check("new ones come switched off, what was taken out stays out", c == 0 and now["root-two"][1] is False and "notes" not in now and now["good"][:2] == ("1.1.0", True), now)
+    byp("update", env=mine)
+    check("only once", exts() == now)
+    c, r = byp("undo", "--yes")
+    check("the update goes back alone", c == 0 and exts() == {"byteprint": now["byteprint"], "good": ("1.0.0", True, ""), "needs-good": now["needs-good"]}, [r, exts()])
+
+    points = [p for p in byp("history")[1]["data"]["points"] if p["command"] == "kit everything"]
+    c, r = byp("undo", str(points[-1]["number"]), "--yes")
+    check("one undo takes all of it back", c == 0 and exts() == {} and up(), [r, exts()])
+
+    # A kit, and an update of a panel that did not take everything
+    c, r = byp("admin", "--yes", "--kit", "small", env=mine)
+    check("a kit instead, with what it needs", c == 0 and set(exts()) == {"byteprint", "good", "needs-good"}, [r, exts()])
+    byp("update", env=mine)
+    check("then an update brings nothing unasked", set(exts()) == {"byteprint", "good", "needs-good"}, exts())
+    c, r = byp("kit", "everything", "--yes", env=mine)
+    check("everything later", c == 0 and {"notes", "root-two"} < set(exts()), [r, exts()])
+
+    point = [p for p in byp("history")[1]["data"]["points"] if p["command"] == "kit everything" and p["result"] == "done"][-1]
+    c, r = byp("undo", str(point["number"]), "--yes")
+    check("and away again", c == 0 and set(exts()) == {"byteprint", "good", "needs-good"}, [r, exts()])
+    byp("remove", "needs-good"), byp("remove", "good"), byp("remove", "byteprint")
+
+
+def cutoff():
+    """Killed half way, twice: each one is named, and one command clears them."""
+    byp("install", f("good"), "--yes")
+    for name in ("notes", "root-one"):
+        run = subprocess.Popen([BYP, "install", str(f(name)), "--yes"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV)
+        for _ in range(200):
+            if box(f"ls /app/extensions/{name} 2>/dev/null"):
+                break
+            time.sleep(0.05)
+        run.kill()
+        time.sleep(4)
+    r = byp("list")[1]["data"]["extensions"]
+    cut = {e["id"] for e in r if e["cut_off"]}
+    check("the list names what was cut off", cut and cut <= {"notes", "root-one"}, r)
+    c, r = byp("undo", "--cut-off", "--yes")
+    check("one command clears it", c == 0 and set(exts()) == {"good"} and up() and not any(e["cut_off"] for e in byp("list")[1]["data"]["extensions"]), [r, exts()])
+    byp("remove", "good")
+
+
+def torn():
+    """Killed in the middle of a restore. The way back starts at once, while the panel still copies or loads, and everything is whole afterwards."""
+    clean = lambda: box("ls -d /tmp/byteprint.* 2>/dev/null") == ""
+    lies = lambda: box("cd /app/storage/app && find e2e-many -type f -exec sha256sum {} + | sort | sha256sum; grep -rlw new e2e-many | wc -l; grep -rlw old e2e-many | wc -l")
+    many = "$d = '/app/storage/app/e2e-many'; @mkdir($d, 0755, true); for ($i = 0; $i < 40000; $i++) file_put_contents(\"$d/$i\", \"$i %s\");"
+    fill = lambda word: subprocess.run(["docker", "exec", "-u", "nginx", BOX, "php", "-r", many % word], check=True)
+    byp("install", f("notes"), "--yes")
+    fill("old")
+    c, saved = byp("backup", HOME)
+    check("a backup with 40000 uploads", c == 0, saved)
+    fill("new")
+    sql("create table e2e_big (id int auto_increment primary key, t varchar(200)); insert into e2e_big (t) select repeat('x', 200) from seq_1_to_400000")
+
+    def cut(args, seen):
+        said = pathlib.Path(HOME) / "torn.txt"
+        with open(said, "wb") as out:
+            run = subprocess.Popen([BYP, *args, "--yes"], stdout=out, stderr=out, env=ENV)
+            while run.poll() is None and not box(f"pgrep -f '{seen}'").strip():
+                pass
+            alive = run.poll() is None
+            run.kill(), run.wait()
+        return alive, bool(box(f"pgrep -f '{seen}'").strip()), said.read_text("utf-8", "replace")[-700:]
+
+    def back(what, before, notes=(True,)):
+        c, r = byp("undo", "--cut-off", "--yes")
+        tried = r
+        way = re.search(r'byp (backup restore \S+?tar\.gz|undo \d+ --with-database)', json.dumps(r))
+        check(f"{what}: --cut-off does not call it settled, and names the way", c == 1 and way, r)
+        if c and way:
+            c, r = byp(*way[1].split(), "--yes")
+        check(f"{what}: the way back works at once", c == 0, [tried, r])
+        check(f"{what}: every file is as it was", lies() == before, [before, lies()])
+        check(f"{what}: so are the database and the extension", sql("select count(*) from e2e_big") == ["400000"] and ("notes" in exts()) in notes and ("bench_notes" in sql("show tables")) == ("notes" in exts()) and up(), [sql("select count(*) from e2e_big"), exts(), sql("show tables")])
+        check(f"{what}: nothing stays in /tmp", clean(), box("ls -l /tmp"))
+
+    before = lies()
+    for what, seen in (("killed while it copies", "c[p] -a /tmp/byteprint"), ("killed while it loads the database", "byteprint-loa[d]")):
+        alive, busy, said = cut(["backup", "restore", saved["data"]["file"]], seen)
+        check(f"{what}: the panel was still at it", alive and busy, [alive, busy, said])
+        back(what, before)
+    byp("remove", "notes", "--yes")
+    # Removing leaves the table of this one. Without it the copy is from before the first install, and shows which way was taken.
+    sql("drop table bench_notes; delete from migrations where migration like '%note%'")
+    c, r = byp("install", f("notes"))
+    check("bench: an install that kept a copy of the database", c == 0 and "bench_notes" in sql("show tables"), r)
+    alive, busy, said = cut(["undo", "notes", "--with-database"], "byteprint-loa[d]")
+    check("an undo with the database, killed: the panel was still at it", alive and busy, [alive, busy, said])
+    # Either way out is right, as long as files and tables agree.
+    back("an undo with the database, killed", before, (True, False))
+    sql("drop table e2e_big"), box("rm -rf /app/storage/app/e2e-many")
+    byp("remove", "notes", "--yes")
+
+
+def killed():
+    """Everything in one step, killed early, in the middle and late. One command clears it, or the same line again finishes it."""
+    env = {"BYP_DIRECTORY": REAL}
+    again = False
+    lying = lambda: int(box("ls -d /app/extensions/*/ 2>/dev/null | wc -l") or 0)
+    for at in (1, 15, 35, 15, 30):
+        run = subprocess.Popen([BYP, "admin", "--yes"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**ENV, **env})
+        while lying() < at and run.poll() is None:
+            time.sleep(0.2)
+        check(f"killed at {at} or more", run.poll() is None)
+        run.kill()
+        if not again:
+            time.sleep(20)
+            there = lying()
+            cut = {e["id"] for e in byp("list")[1]["data"]["extensions"] if e["cut_off"]}
+            check(f"with {there} there the panel opens and the list names them", up() and cut, [there, cut])
+        if at == 15 and again:
+            c, r = byp("admin", "--yes", env=env)
+            check("the same line again finishes it", c == 0 and len(exts()) > 40 and up() and not any(e["cut_off"] for e in byp("list")[1]["data"]["extensions"]), [r, len(exts())])
+            c, r = byp("undo", "--yes")
+        else:
+            # At once: the panel may still be busy with what it was told before.
+            c, r = byp("undo", "--cut-off", "--yes")
+        time.sleep(15)
+        check("one command clears it, and nothing comes after", c == 0 and exts() == {} and lying() == 0 and up(), [r, exts(), lying()])
+        check("and nothing of it stays in /tmp", box("ls -d /tmp/byteprint.* 2>/dev/null") == "", box("ls -l /tmp"))
+        again = True
+
+
+def everything():
+    """The real list. Says how long it takes, and that GitHub's counted interface is left alone."""
+    import http.server
+    import threading
+    asked = []
+
+    class Counts(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(403), self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Counts)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env = {"BYP_GITHUB": f"http://127.0.0.1:{server.server_port}", "BYP_DIRECTORY": REAL}
+    theme = lambda: byp("info")[1]["data"].get("theme")
+    c, r = byp("admin", "--yes", "--kit", "minecraft", "--no-theme", env=env)
+    check("a kit without the theme", c == 0 and "roost" not in exts() and "versions" in exts() and theme() == "classic", [r, exts()])
+    c, r = byp("undo", "--yes")
+    check("back to nothing", c == 0 and exts() == {}, r)
+    begun = time.time()
+    c, r = byp("admin", "--yes", env=env)
+    took = time.time() - begun
+    check(f"everything in {took:.0f} s with the downloads", c == 0 and len(exts()) > 40 and all(e[1] and not e[2] for e in exts().values()) and r["data"]["left_out"] == [], [r, exts()])
+    check("everybody sees Roost", theme() == "roost" and up(), byp("info")[1])
+    byp("update", env=env)
+    check(f"GitHub was asked {len(asked)} times", len(asked) <= 5, asked)
+    byp("theme", "classic")
+    byp("admin", env=env), byp("update", env=env)
+    check("an update never switches the theme", theme() == "classic", theme())
+    byp("theme", "roost")
+    first = [p["number"] for p in byp("history")[1]["data"]["points"] if p["command"] == "kit everything"][-1]
+    begun = time.time()
+    c, r = byp("undo", str(first), "--yes")
+    check(f"one undo takes everything back, {time.time() - begun:.0f} s", c == 0 and exts() == {} and theme() == "classic" and up(), [r, exts()])
+
+
+{"whole": whole, "torn": torn, "cutoff": cutoff, "killed": killed, "all": everything, "admin": admin, "owners": owners, "conf": conf, "conf2": conf2, "v1": v1, "tutorial": tutorial, "recipes": recipes, "safety": safety, "stops": stops, "over": over, "leftovers": leftovers, "github": github, "review": review, "names": names, "data": data, "setup": setup, "build": build, "themes": themes}[PART]()
+check("nothing left in /tmp", box("ls -d /tmp/byteprint.* 2>/dev/null") == "", box("ls -l /tmp"))
+check("panel up", up())
 print(f"\n{passed} passed, {len(failed)} failed, {time.time() - start:.0f} s", *failed, sep="\n  ")
 sys.exit(bool(failed))

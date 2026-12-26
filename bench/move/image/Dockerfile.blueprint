@@ -1,0 +1,7 @@
+# The panel with the Blueprint framework of 1.x and one extension. The database it made is kept as a dump.
+ARG PANEL
+FROM ${PANEL}
+COPY blueprint-release.zip /tmp/blueprint.zip
+COPY extension/ /tmp/extension/
+COPY bp-build.sh /opt/mv/
+RUN bash /opt/mv/bp-build.sh

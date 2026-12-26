@@ -1,0 +1,8 @@
+[Unit]
+Description=PHP 8.3 FPM
+
+[Service]
+ExecStart=/usr/sbin/php-fpm8.3 --nodaemonize
+ExecReload=pkill -USR2 -f "php-fpm: master"
+[Install]
+WantedBy=multi-user.target

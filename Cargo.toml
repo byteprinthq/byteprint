@@ -1,6 +1,6 @@
 [package]
 name = "byteprint"
-version = "0.3.3"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Build, install and manage extensions and themes for Pterodactyl v2"
@@ -9,6 +9,10 @@ license-file = "LICENSE"
 [[bin]]
 name = "byp"
 path = "src/main.rs"
+
+[features]
+# For the tests of byp move only: BYP_STOP=closing ends byp at that step, like a power cut.
+stops = []
 
 [dependencies]
 crossterm = "0.29"

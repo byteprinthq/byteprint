@@ -1,0 +1,51 @@
+#!/bin/bash
+# A small stand-in for systemd: it reads ExecStart, User and Restart of /etc/systemd/system/<name>.service
+# and really starts and stops that program. Enough for start, stop, restart, reload, is-active, enable, status.
+units=/etc/systemd/system; wants=$units/multi-user.target.wants; run=/run/mv-units; mkdir -p "$run" "$wants"
+cmd=""; now=0; quiet=0; names=()
+for a in "$@"; do
+  case $a in --now) now=1 ;; -q|--quiet) quiet=1 ;; -*) ;; *) if [ -z "$cmd" ]; then cmd=$a; else names+=("${a%.service}"); fi ;; esac
+done
+val() { sed -n "s/^$2=//p" "$units/$1.service" | head -1; }
+alive() { local p; p=$(cat "$run/$1.pid" 2>/dev/null) && [ -n "$p" ] && kill -0 -- "-$p" 2>/dev/null; }
+forget() { rm -f "/run/mv-units/${1:?}.pid"; }
+start() {
+  [ -f "$units/$1.service" ] || { echo "Failed to start $1.service: Unit $1.service not found." >&2; return 5; }
+  alive "$1" && return 0
+  local exec user; exec=$(val "$1" ExecStart); user=$(val "$1" User)
+  [ -n "$user" ] && [ "$user" != root ] && exec="runuser -u $user -- $exec"
+  if [ "$(val "$1" Restart)" = always ]; then exec="while :; do $exec; sleep $(val "$1" RestartSec | tr -dc 0-9 | grep . || echo 1); done"; else exec="exec $exec"; fi
+  mkdir -p /run/php /run/mysqld /var/log/mv; chown mysql: /run/mysqld 2>/dev/null
+  setsid bash -c "$exec" >>"/var/log/mv/$1.log" 2>&1 </dev/null &
+  echo $! >"$run/$1.pid"
+  sleep 0.5; alive "$1"
+}
+stop() {
+  alive "$1" || { forget "$1"; return 0; }
+  local p; p=$(cat "$run/$1.pid"); kill -TERM -- "-$p" 2>/dev/null
+  for _ in $(seq 100); do kill -0 -- "-$p" 2>/dev/null || break; sleep 0.2; done
+  kill -KILL -- "-$p" 2>/dev/null; forget "$1"
+}
+rc=0
+case $cmd in
+  daemon-reload|daemon-reexec|reset-failed) exit 0 ;;
+esac
+for n in "${names[@]}"; do
+  [[ $n == mysql || $n == mysqld ]] && n=mariadb
+  [[ $n == redis ]] && n=redis-server
+  case $cmd in
+    start) start "$n" || rc=$? ;;
+    stop) stop "$n" ;;
+    restart|try-restart) stop "$n"; start "$n" || rc=$? ;;
+    reload|reload-or-restart)
+      if alive "$n"; then r=$(val "$n" ExecReload); if [ -n "$r" ]; then bash -c "$r" || rc=$?; else stop "$n"; start "$n" || rc=$?; fi; else rc=1; fi ;;
+    enable) [ -f "$units/$n.service" ] && ln -sf "$units/$n.service" "$wants/$n.service" || rc=1; [ $now = 1 ] && { start "$n" || rc=$?; } ;;
+    disable) rm -f "/etc/systemd/system/multi-user.target.wants/${n:?}.service"; [ $now = 1 ] && stop "$n" ;;
+    is-active) if alive "$n"; then [ $quiet = 1 ] || echo active; else [ $quiet = 1 ] || echo inactive; rc=3; fi ;;
+    is-enabled) if [ -e "$wants/$n.service" ]; then [ $quiet = 1 ] || echo enabled; else [ $quiet = 1 ] || echo disabled; rc=1; fi ;;
+    status) if [ ! -f "$units/$n.service" ]; then echo "Unit $n.service could not be found."; rc=4; elif alive "$n"; then echo "$n.service - active (running)"; else echo "$n.service - inactive (dead)"; rc=3; fi ;;
+    cat) cat "$units/$n.service" || rc=1 ;;
+    *) echo "systemctl stand-in: '$cmd' is not there" >&2; rc=1 ;;
+  esac
+done
+exit $rc

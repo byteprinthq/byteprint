@@ -1,0 +1,7 @@
+[Unit]
+Description=MariaDB
+
+[Service]
+ExecStart=/usr/sbin/mariadbd --user=mysql
+[Install]
+WantedBy=multi-user.target

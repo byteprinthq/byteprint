@@ -25,7 +25,7 @@ class NoteCommand extends Command
         }
 
         // A doctor visit is kept until the next one; the rest is written new every time.
-        foreach (['state', 'doctor'] as $key) {
+        foreach (['state', 'doctor', 'begun'] as $key) {
             if (is_array($notes[$key] ?? null)) {
                 $extensions->settings('byteprint')->set($key, $notes[$key]);
             }

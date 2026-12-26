@@ -158,6 +158,14 @@ With `conf.yml` it is a script: [recipes.md](recipes.md#cleaning-up-on-removal).
 - Use the panel's colours: `var(--foreground)`, `var(--card)`, `var(--accent)`. Start every class of
   yours with your `prefix`. `byp` stops styles that repaint the whole panel, such as `button { … }`.
 - A migration only creates and changes your own tables.
+- Use what the panel offers extensions first: `@pterodactyl/sdk`, `Pterodactyl\Contracts\…`, `ExtensionProvider`, its events. That stays
+  until a new main version. Models, columns, services, controllers and routes are its inside and may change with any version. Ask before
+  you use one (`method_exists`, `Schema::hasColumn`) where your extension can do without it.
+- Do not extend a class of the panel's inside. When its methods change, PHP stops the whole page and nobody can catch that.
+- What listens to the panel (`Event::listen`, `Server::updated`) never throws: put the work in `rescue(…)`. Otherwise your fault stops
+  somebody saving a server.
+- Lists that change, such as versions of a game or download addresses, are read from their source. Keep the last good answer for
+  the day the source does not answer.
 - Ask other services only when it is needed, and say so in your README.
 
 ## Share it

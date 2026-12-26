@@ -73,6 +73,11 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// Whether its file belongs to a release of that project on GitHub: owner and name, not only the beginning of them.
+    pub fn is_from(&self, project: &str) -> bool {
+        self.file.starts_with("https://github.com/") && crate::github::Place::new(&self.file).is_ok_and(|place| place.is_file_of(project))
+    }
+
     pub fn title(&self) -> &str {
         self.name.as_deref().unwrap_or(&self.id)
     }
@@ -185,6 +190,7 @@ struct Steady<R> {
 impl<R: Read> Read for Steady<R> {
     fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
         let n = self.from.read(into)?;
+        crate::still::moved();
         self.got += n as u64;
         if n > 0 && self.begun.elapsed() >= self.window {
             if self.got < self.least {
@@ -232,9 +238,12 @@ impl Directory {
 
     /// `base` is where the files next to the list are.
     pub fn parse(bytes: &[u8], base: &str) -> Result<Self, String> {
+        if crate::package::is_later(bytes) {
+            return Err("The extension list was made for a newer byp. Yours is brought up to date with: byp self-update".into());
+        }
         let mut list: Directory = serde_json::from_slice(bytes).map_err(|e| format!("The extension list cannot be read: {}.", plain(&e.to_string())))?;
         if list.format != 1 {
-            return Err("The extension list needs a newer byp.".into());
+            return Err("This is not an extension list byp knows.".into());
         }
         // No panel can have an extension with such a name.
         list.extensions.retain(|e| valid_id(&e.id));
@@ -302,6 +311,16 @@ impl Directory {
         all.into_values().collect()
     }
 
+    /// Whether the list itself has this extension from that project on GitHub.
+    pub fn offers(&self, id: &str, project: &str) -> bool {
+        self.get(id).is_some_and(|e| e.is_from(project))
+    }
+
+    /// What the list has for somebody with that version. An older one is never an update.
+    pub fn after(&self, id: &str, version: &str) -> Option<&Entry> {
+        self.get(id).filter(|e| newer(&e.version, version))
+    }
+
     /// Every theme once.
     pub fn themes(&self) -> Vec<&Entry> {
         self.newest().into_iter().filter(|e| e.is_theme()).collect()
@@ -364,6 +383,32 @@ mod tests {
 
     fn entry(version: &str, more: &str) -> String {
         format!(r#"{{"id":"a","version":"{version}","file":"a.byp","sha256":"00"{more}}}"#)
+    }
+
+    #[test]
+    fn only_the_very_same_project_is_the_same_place() {
+        let from = |file: &str| list(&entry("1.0.0", "").replace("a.byp", file));
+        let good = "https://github.com/byteprinthq/eggs/releases/download/v1.0.0/eggs-1.0.0.byp";
+        assert!(from(good).offers("a", "byteprinthq/eggs") && from(good).offers("a", "Byteprinthq/Eggs"));
+        for other in ["byteprinthq/eggs-x", "byteprinthq/egg", "byteprinthq-x/eggs", "x-byteprinthq/eggs", "byteprinthq/", "byteprinthq", ""] {
+            assert!(!from(good).offers("a", other), "{other}");
+        }
+        for file in [
+            "http://github.com/byteprinthq/eggs/releases/download/v1/e.byp", "https://github.com.evil.example/byteprinthq/eggs/releases/download/v1/e.byp",
+            "https://evil.example/github.com/byteprinthq/eggs/releases/download/v1/e.byp", "https://x@evil.example/https://github.com/byteprinthq/eggs/releases/download/v1/e.byp",
+            "https://github.com/byteprinthq/eggs-x/releases/download/v1/e.byp", "https://github.com/byteprinthq/eggs/../../evil/x/releases/download/v1/e.byp",
+            "https://github.com/byteprinthq/eggs/releases/download/../../../../evil/x/e.byp", "https://github.com/byteprinthq/eggs/releases/download/%2e%2e/%2e%2e/e.byp",
+            "https://github.com/byteprinthq/eggs/raw/main/e.byp", "https://github.com/byteprinthq/eggs", "eggs.byp",
+        ] {
+            assert!(!from(file).offers("a", "byteprinthq/eggs"), "{file}");
+        }
+    }
+
+    #[test]
+    fn an_older_list_brings_nobody_back() {
+        let mine = list(&[entry("1.2.0", ""), entry("1.3.0", r#","withdrawn":"broken""#)].join(","));
+        assert_eq!(mine.after("a", "1.1.0").unwrap().version, "1.2.0");
+        assert!(["1.2.0", "1.2.1", "2.0.0"].iter().all(|have| mine.after("a", have).is_none()) && mine.after("b", "1.0.0").is_none());
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Choosing with the arrow keys.
 
+use crate::still;
 use crate::ui::Ui;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::{cursor, queue, terminal};
@@ -49,6 +50,7 @@ pub fn pick(ui: &Ui, title: &str, rows: &[Row], start: usize) -> Option<usize> {
     if rows.is_empty() || !possible() {
         return None;
     }
+    still::asking();
     let _raw = Raw::on()?;
     let mut at = start.min(rows.len() - 1);
     let mut top = 0;
@@ -97,6 +99,7 @@ pub fn pick(ui: &Ui, title: &str, rows: &[Row], start: usize) -> Option<usize> {
         };
         let _ = queue!(out, cursor::MoveUp(drawn), cursor::MoveToColumn(0), terminal::Clear(terminal::ClearType::FromCursorDown));
         let _ = out.flush();
+        still::moved();
         return chosen;
     }
 }
@@ -109,7 +112,10 @@ pub fn ask(ui: &Ui, question: &str) -> Option<String> {
     print!("{} {} ", ui.bold(question), ui.cmd("❯"));
     let _ = stdout().flush();
     let mut answer = String::new();
-    stdin().read_line(&mut answer).ok()?;
+    still::asking();
+    let read = stdin().read_line(&mut answer);
+    still::moved();
+    read.ok()?;
     let answer = answer.trim().trim_matches(['"', '\'']).to_string();
     (!answer.is_empty()).then_some(answer)
 }
@@ -120,6 +126,7 @@ pub fn wait(ui: &Ui) {
     }
     print!("\n{}", ui.soft("Press any key to go back."));
     let _ = stdout().flush();
+    still::asking();
     let raw = Raw::on();
     while !matches!(event::read(), Ok(Event::Key(key)) if key.kind != KeyEventKind::Release) {}
     drop(raw);

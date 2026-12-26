@@ -139,7 +139,7 @@ pub fn parse_manifest(bytes: &[u8]) -> Result<Manifest, String> {
         let hint = if bytes.starts_with(b"\xef\xbb\xbf") { " Save it as UTF-8 without BOM." } else { "" };
         format!("extension.json cannot be read, there is a mistake near line {}: {e}.{hint}", e.line())
     })?;
-    let mut manifest: Manifest = serde_json::from_value(all).map_err(|e| format!("extension.json cannot be read, there is a mistake in it: {e}."))?;
+    let mut manifest: Manifest = serde_json::from_value(all).map_err(|e| format!("extension.json cannot be read: {e}. There is a mistake in it, or it was made for a newer byp: byp self-update"))?;
     if manifest.version.is_empty() || manifest.version.len() > 64 || !manifest.version.chars().all(|c| c.is_ascii_alphanumeric() || ".-+_".contains(c)) {
         return Err("extension.json has a version that is not allowed. Use a number such as 1.0.0.".into());
     }
@@ -341,6 +341,11 @@ impl Package {
     }
 }
 
+/// Lists and kits carry the number of their format. It is read before everything else, as a later one may look different in all the rest.
+pub fn is_later(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|all| all["format"].as_u64().is_some_and(|n| n > 1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -419,5 +424,12 @@ mod tests {
         let package = Package::open(&folder).unwrap();
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!(package.files.keys().collect::<Vec<_>>(), ["extension.json"]);
+    }
+
+    #[test]
+    fn a_later_format_is_known_whatever_else_it_holds() {
+        assert!(is_later(br#"{"format": 2, "extensions": {"new": "shape"}}"#));
+        assert!(!is_later(br#"{"format": 1, "extensions": []}"#));
+        assert!(!is_later(b"not json"));
     }
 }

@@ -32,7 +32,8 @@ byp undo --yes && ! has announcements && up; ok $? "one undo takes it back"
 byp undo announcements >/dev/null 2>&1; [ $? = 1 ]; ok $? "nothing more to undo"
 
 cat > /tmp/menu.exp <<'X'
-set timeout 20
+# The install line puts the page Byteprint in before the menu comes. On a busy machine that takes a while.
+set timeout 120
 fconfigure stdout -buffering none
 proc want {text} {
     expect {
@@ -42,7 +43,7 @@ proc want {text} {
     }
 }
 set stty_init "rows 40 columns 100"
-spawn sh -c "curl -fsSL $env(BYP_BASE)/install.sh | sh"
+spawn sh -c "curl -fsSL $env(BYP_BASE)/install.sh | sh -s -- --only-tool"
 want "What would you like to do?"
 after 800
 send "\033\[B\r"

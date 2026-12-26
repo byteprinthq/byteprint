@@ -14,7 +14,7 @@ reported as installed. `byp` looks. If the panel is worse afterwards, everything
     ● Install    Good: the panel stopped working, the page does not answer any more
     ● Good was not installed. Your panel is as it was before.
 
-> **This is young.** 0.3 is the first public version. What it was tried with, and what not, stands under
+> **This is young.** The first public version came out in December 2026. What it was tried with, and what not, stands under
 > [Good to know before you start](#good-to-know-before-you-start). Try it on a copy of your panel first, or save one with `byp backup`.
 
 ## Install
@@ -24,8 +24,18 @@ On the Linux machine your panel is on, installed directly or in Docker:
     curl -fsSL https://github.com/byteprinthq/byteprint/releases/latest/download/install.sh | sh
 
 Everything comes from the [releases of this repository](https://github.com/byteprinthq/byteprint/releases): the line fetches the program that GitHub built
-from this source. It checks the download, puts `byp` into `/usr/local/bin`, finds your panel and opens a menu. A finished setup in the same
-step: put ` -s -- --kit starter` behind `sh`. To take it out again: ` -s -- --remove`. Your panel stays as it is.
+from this source. It checks the download, puts `byp` into `/usr/local/bin` and finds your panel. Then it brings everything in one step: the page
+Byteprint in the admin area, every extension of the list, and the theme Roost. Before that it says what comes, what it takes and how to go
+back, and `byp undo` takes all of it back. A panel that already wears another theme keeps it.
+
+Less, with this behind `sh`:
+
+| | |
+|---|---|
+| ` -s -- --kit minecraft` | One kit instead of everything. `starter` is a small one |
+| ` -s -- --no-theme` | Your panel keeps its look |
+| ` -s -- --only-tool` | Only `byp` and its page |
+| ` -s -- --remove` | Takes `byp` and its page out again. Your panel stays as it is |
 
 Then any extension with the address of its page on GitHub, or by its name:
 
@@ -41,7 +51,9 @@ Then any extension with the address of its page on GitHub, or by its name:
 | Another look | `byp theme <file or link>` |
 | The last change gone | `byp undo` |
 | To know what is wrong and what fixes it | `byp doctor` |
-| A panel back that is down | `byp doctor --find` |
+| A panel back that is down, also when its container does not start | `byp doctor --find` |
+| A panel 1.x on 2.x, with a way back | `byp move` |
+| To know whether that would work, without a change | `byp move --look` |
 | Database, keys, extensions and uploads in one file | `byp backup` |
 | To know what works with the next panel version | `byp ready 2.1.0` |
 
@@ -71,13 +83,14 @@ change, `byp undo` puts back what was half done. Extensions that would repaint y
 
 ## Good to know before you start
 
-- **Panel 2.0 or newer.** On a v1 panel `byp` says so and changes nothing.
+- **Panel 2.0 or newer.** A panel 1.x gets there with `byp move`; every other command changes nothing on it.
 - **Linux.** Tried on Debian, Ubuntu, AlmaLinux, Rocky Linux and Alpine, with the panel on the machine itself, in Docker and in Podman:
   [which version with what](docs/owners.md#what-it-was-tried-with). Every release
   is also tried on fresh Ubuntu 22.04, 24.04 (ARM) and 26.04 machines. Not tried: a machine where SELinux is on.
 - **It runs as root**, because the panel's files belong to another user. The panel's own code runs as that user, not as root.
 - **Extensions are programs.** They can read everything the panel can. `byp` finds mistakes, not bad intentions.
-- **What it connects to:** the address you installed it from, the extension list you chose, GitHub for extensions that came from
+- **What it connects to:** the address you installed it from, the extension list you chose (`byp` for updates, and the panel itself when an
+  administrator opens the page Byteprint, for the list and its pictures, at most every six hours), GitHub for extensions that came from
   there, and npm when you build an extension with packages. There is no tracking and nothing is sent about you.
 
 - [Report a security problem](SECURITY.md)

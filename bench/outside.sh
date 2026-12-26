@@ -13,14 +13,17 @@ echo "$(. /etc/os-release; echo "$PRETTY_NAME"), $(uname -m)"
 docker compose up -d --wait --quiet-pull && docker compose exec -T panel php artisan migrate --seed --force >/tmp/out 2>&1 || { tail -20 /tmp/out; exit 1; }
 for _ in $(seq 60); do up && break; sleep 1; done; up; ok $? "a new panel answers"
 
-say line; ok $? "the public install line"
+begun=$(date +%s); say line; ok $? "the public install line, everything, $(($(date +%s) - begun)) s"
+has byteprint && has roost && has players && has backups-plus && up; ok $? "it brought the page, the theme and the extensions"
+say sudo byp undo --yes && ! has roost && ! has players && up; ok $? "one byp undo takes all of it back"
+say line --only-tool && has byteprint && ! has roost; ok $? "only the tool"
 say byp version; ok $? "byp is there: $(cat /tmp/out)"
 say sudo byp install https://github.com/byteprinthq/trash --yes && has trash && up; code=$?
 # GitHub's machines share their addresses, and GitHub counts questions by address. That is no fault of ours; by its name it has to work then.
 if [ $code != 0 ] && grep -q "asked too often" /tmp/out; then echo "note GitHub did not answer this address any more"; say sudo byp install trash --yes && has trash && up; code=$?; fi
 ok $code "Trash by the address of its page"
 say sudo byp remove trash --yes && ! has trash; ok $? "and away again"
-say sudo byp kit starter --yes && has roost && has alerts && up; ok $? "the kit Starter"
+say sudo byp kit starter --yes && has alerts && up; ok $? "the kit Starter"
 names=$(curl -fsSL https://raw.githubusercontent.com/byteprinthq/list/main/list.json | python3 -c 'import json, sys; print(*sorted(e["id"] for e in json.load(sys.stdin)["extensions"]))')
 [ "$names" ]; ok $? "the list has $(echo "$names" | wc -w) names"
 for n in $names; do has "$n" || { say sudo byp install "$n" --yes && has "$n" && up; ok $? "$n"; }; done

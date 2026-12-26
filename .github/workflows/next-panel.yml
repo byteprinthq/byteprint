@@ -1,0 +1,45 @@
+# Every night: would the published extensions still work on the panel that is being made, and with the newest Wings? First by reading (minutes):
+# everything they use is looked up in the new source. Then, when the panel changed, by a real installation. One issue, "The next panel", says what
+# broke: opened when something does, changed when that changes, closed when all is well. A quiet night leaves no trace. See bench/next.sh.
+name: Next panel
+on:
+  workflow_dispatch:
+  schedule: [{ cron: "10 2 * * *" }]
+permissions: { contents: read }
+concurrency: { group: next-panel }
+defaults: { run: { shell: bash } }
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash bench/next.sh read next | tee -a "$GITHUB_STEP_SUMMARY"
+      - id: key
+        run: echo "key=next-$(git -C next/panel rev-parse HEAD)-${{ hashFiles('next/needs.json', 'src/**', 'admin/**', 'runtime/**') }}" >>"$GITHUB_OUTPUT"
+      # What was tried already, with its answer.
+      - id: tried
+        uses: actions/cache/restore@v6
+        with: { path: next/result.txt, key: "${{ steps.key.outputs.key }}" }
+      - if: steps.tried.outputs.cache-hit != 'true'
+        run: tag=$(bash bench/next.sh build next); echo "TAG=$tag" >>"$GITHUB_ENV"
+      - if: steps.tried.outputs.cache-hit != 'true'
+        run: |
+          { bash bench/outside.sh 2>&1 || true; } | tee next/result.txt
+          grep -qE "^(ok|FAIL) " next/result.txt
+      - if: steps.tried.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with: { path: next/result.txt, key: "${{ steps.key.outputs.key }}" }
+      - uses: actions/upload-artifact@v7
+        with: { name: next, path: "next/*.txt", retention-days: 7 }
+  say:
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, issues: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: next, path: next }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash bench/next.sh say next "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

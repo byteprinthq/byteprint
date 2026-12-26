@@ -220,7 +220,7 @@ fn existing(file: &Path) -> Result<(Fields, Vec<Fields>), String> {
     let wrong = |why: &str| format!("list.json has a mistake, {why}. Correct it and try again. Nothing was written.");
     let all: Value = serde_json::from_slice(&bytes).map_err(|e| wrong(&format!("near line {}: {}", e.line(), plain(&e.to_string()))))?;
     if all["format"] != 1 {
-        return Err("list.json needs a newer byp, or it is not an extension list. Nothing was written.".into());
+        return Err("list.json was made with a newer byp, or it is not an extension list. Nothing was written. A newer byp: byp self-update".into());
     }
     let mut entries: Vec<Fields> = Vec::new();
     for e in all["extensions"].as_array().ok_or_else(|| wrong("it has no \"extensions\""))? {

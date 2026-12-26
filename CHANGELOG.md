@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.4.0
+
+- **From 1.x to 2.x.** `byp move` takes a panel from 1.12 or newer to 2.x on the same machine, in a folder or in Docker. It prepares and
+  rehearses that on a copy beside the running panel, asks, and the panel is only off for the switch. If anything is not as it was before,
+  the old panel comes back by itself. `byp move --look` only looks and says what is in the way
+- **And back.** `byp move back` brings the old panel back, also after a power cut in the middle, and keeps a copy of what people did in the
+  new one. It checks the room for that copy before it closes anything. `byp move away` deletes what is left over. Moving was not tried on
+  ARM, with Podman or with SELinux on. Known: in Docker, if your nginx settings have their own part for `/assets/` in an included file,
+  the move turns back and the old panel runs again. Put that part into `panel.conf` itself first, then move
+- **Everything in one step.** The install line brings the page Byteprint, every extension of the list and the theme Roost, behind one
+  restore point. `--kit`, `--no-theme` and `--only-tool` bring less, `byp kit everything` does it later. If it is cut off, the same line
+  puts back what was half done and starts anew
+- **The page Byteprint is new.** All extensions by purpose with a search, one page for each with its settings, what needs you in plain words,
+  and what else there is, with pictures
+- **A panel that is down.** When the panel's container stops as soon as it starts, after a new image for example, `byp doctor`, `byp off`
+  and `byp undo` still work. They run in a second container beside it for that moment, and the panel is started again afterwards
+- **Newer panels.** An extension PHP cannot load on a new version of the panel is turned off by itself, instead of closing every page. The
+  page Byteprint says which one and why. `byp doctor` finds it from outside when even that page cannot open
+- Fixed: with a panel in Docker, 0.3.1 and 0.3.2 could stand still without a word, on `byp install` for example, when Docker lost
+  the end of what `byp` handed over. That can happen on a busy machine. Nothing waits for that end any more.
+  If it catches you on the way to 0.4.0: press Ctrl C and run the same command again
+- `byp` is never silent for long: when nothing has moved for a minute, it says what it waits for, how long already, and whether the panel is
+  closed meanwhile. A call that only looks ends after ten minutes without an answer
+- `byp doctor` compares what every extension uses with what this panel and this PHP have, and names what is gone, where it is used and
+  what helps. Good after a new version of the panel
+- `byp move` lets nginx send the panel's files compressed. A panel that came from 1.x in Docker keeps its old settings of nginx, and
+  sent three times as much on a first visit. `byp doctor` says when a panel does that, and how to change it
+- `byp undo --cut-off` no longer says that nothing was cut off when it was a restore. It names the command that finishes it
+- When byp itself is killed, the next change first waits until the panel has finished what it was told, also a restore, and then clears what
+  was handed over from /tmp. What older versions left there is not cleared
+- When the panel's database does not answer, every command says so and where it was looked for after a few seconds, not after minutes
+- What was cut off is named in `byp list` and on the page, and `byp undo --cut-off` goes back over all of it
+- `byp update` asks the list instead of GitHub for what the list has from the same project. GitHub allows sixty questions an hour.
+  `byp install <name>` no longer calls that project another place, and what could not be asked is said in one line
+- A refusal says what helps: when an extension was made for another panel or PHP, and when a list, a kit or an extension needs a newer `byp`
+- `byp undo` of an update works for an extension that others need. The panel refused it, and the way back stopped half way
+- The commands on the page name the panel when there are several on one machine
+
 ## 0.3.3
 
 - Fixed: after `byp update` brought Byteprint's own section from 0.3.1 to 0.3.2, `byp undo` said "byteprint could not be put back" and left the

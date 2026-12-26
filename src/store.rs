@@ -86,6 +86,15 @@ pub struct Point {
     pub result: String,
 }
 
+/// The points that were cut off with something changed, without those that a later command brought to their end.
+fn left(points: &[Point]) -> Vec<Point> {
+    let later = |point: &Point, c: &Change| points.iter().any(|p| p.number > point.number && p.result == "done" && p.changes.iter().any(|l| l.id == c.id));
+    // An update takes one after the other. When a later one took the one it stopped at, the ones before it need nothing.
+    let settled = |p: &Point| p.changes.iter().all(|c| later(p, c))
+        || (p.command.starts_with("update") && p.changes.iter().any(|c| !c.done) && p.changes.iter().all(|c| c.done || later(p, c)));
+    points.iter().filter(|p| p.result == "unfinished" && p.command != RESTORE && p.open() && !settled(p)).cloned().collect()
+}
+
 impl Point {
     /// Whether `byp undo` can go back to it.
     pub fn open(&self) -> bool {
@@ -124,6 +133,9 @@ pub struct Memory {
     /// byp itself closed the panel for visitors and has not opened it again yet.
     #[serde(default)]
     pub closed: bool,
+    /// This panel took everything there is: the names the list had then. What the list gets later comes with `byp update`, switched off.
+    #[serde(default)]
+    pub everything: Option<std::collections::BTreeSet<String>>,
     /// The database that is being put back. Noted before the first change and gone with the last, so what is left here was cut off.
     #[serde(default)]
     pub loading: Option<Loading>,
@@ -467,8 +479,9 @@ pub fn wait() {
 }
 
 /// Tries until it gets the lock, or only once without --wait.
-fn wait_for<T>(mut lock: impl FnMut() -> Result<Option<T>, String>) -> Result<T, String> {
+pub fn wait_for<T>(mut lock: impl FnMut() -> Result<Option<T>, String>) -> Result<T, String> {
     let begun = std::time::Instant::now();
+    crate::still::doing("Another byp works on this panel");
     loop {
         if let Some(held) = lock()? {
             return Ok(held);
@@ -544,6 +557,17 @@ impl Store {
         Ok(kept)
     }
 
+    /// A file beside the notes that may get lost without harm.
+    pub fn read_side<T: serde::de::DeserializeOwned>(&self, name: &str) -> Option<T> {
+        serde_json::from_slice(&std::fs::read(self.dir.join(name)).ok()?).ok()
+    }
+
+    pub fn write_side<T: Serialize>(&self, name: &str, what: &T) {
+        if self.dir.is_dir() {
+            let _ = serde_json::to_vec(what).map(|text| std::fs::write(self.dir.join(name), text));
+        }
+    }
+
     pub fn save_memory(&self) -> Result<(), String> {
         if let Some(why) = &self.unreadable {
             return Err(format!("{} cannot be read, so nothing is written over it: {why}.", self.notes().display()));
@@ -610,6 +634,7 @@ impl Store {
         }
         self.memory.closed = true;
         self.save_memory()?;
+        crate::still::closed(Some("run byp once more, it says how to go on"));
         panel.expect(&["down"], true)
     }
 
@@ -621,6 +646,7 @@ impl Store {
         if panel.closed() {
             panel.expect(&["up"], true)?;
         }
+        crate::still::closed(None);
         self.memory.closed = false;
         self.save_memory()
     }
@@ -685,6 +711,22 @@ impl Store {
     /// The last command, if it was cut off half way: no power, a lost connection, Ctrl C. Only true for whoever holds the lock.
     pub fn cut_off(&self) -> Option<Point> {
         self.points().into_iter().rev().filter(|p| p.result != "kept").find(|p| !p.changes.is_empty()).filter(|p| p.result == "unfinished")
+    }
+
+    /// Every command that was cut off and is still open, the oldest first. What a later one brought to its end is settled by that.
+    pub fn stopped(&self, panel: &Panel) -> Vec<Point> {
+        let points = self.points();
+        let mut open = left(&points);
+        // The newest one may simply not be done yet.
+        if open.last().is_some_and(|p| points.last().is_some_and(|q| q.number == p.number)) && panel.busy() {
+            open.pop();
+        }
+        open
+    }
+
+    /// The same for whoever holds the lock of the panel: then no other command can be under way.
+    pub fn stopped_for_certain(&self) -> Vec<Point> {
+        left(&self.points())
     }
 
     pub fn write_point(&self, point: &Point) -> Result<(), String> {
@@ -898,6 +940,25 @@ mod tests {
         assert_eq!(point("kit two", vec![change("a", true), change("b", false)]).stopped_at(), ". It stopped at b, after a");
         assert_eq!(point("update", vec![change("a", false)]).stopped_at(), ". It stopped at a");
         assert_eq!(point("install a", vec![change("a", false)]).stopped_at(), "");
+    }
+
+    #[test]
+    fn a_later_change_settles_what_was_cut_off() {
+        let point = |number, ids: &[&str], result: &str| Point { number, time: 0, command: "update".into(), changes: ids.iter().map(|id| Change { id: (*id).into(), before: None, after: None, files: false, done: false }).collect(), database: false, theme: None, result: result.into() };
+        let left = |points: &[Point]| left(points).iter().map(|p| p.number).collect::<Vec<_>>();
+        assert_eq!(left(&[point(1, &["a"], "unfinished"), point(2, &["b"], "unfinished"), point(3, &[], "unfinished")]), [1, 2]);
+        assert_eq!(left(&[point(1, &["a"], "unfinished"), point(2, &["a"], "done")]), [0u32; 0]);
+        // Half of it was done anew, or the later one was taken back: still open.
+        assert_eq!(left(&[point(1, &["a", "b"], "unfinished"), point(2, &["a"], "done")]), [1]);
+        assert_eq!(left(&[point(1, &["a"], "unfinished"), point(2, &["a"], "undone")]), [1]);
+        // An update was through with a and stopped at b. The next one took b: nothing is left. Not so when something else took a and b was left out.
+        let mut update = point(1, &["a", "b"], "unfinished");
+        update.changes[0].done = true;
+        assert_eq!(left(&[update.clone(), point(2, &["b"], "done")]), [0u32; 0]);
+        assert_eq!(left(&[update.clone(), point(2, &["a"], "done")]), [1]);
+        // One step that brings everything has more to come after b.
+        update.command = "kit everything".into();
+        assert_eq!(left(&[update, point(2, &["b"], "done")]), [1]);
     }
 
     #[test]

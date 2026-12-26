@@ -2,11 +2,16 @@
 //! Only the panel's own commands change anything; values are passed as arguments, never built into scripts.
 
 use crate::package::{self, Files, Manifest};
+use crate::still::{self, Heard};
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::Duration;
 
 const NO_DATABASE: &str = "The panel's database does not answer, so byp cannot see what is on. Start the database, then run the command again.";
 
@@ -60,6 +65,8 @@ pub struct Panel {
     /// `uid:gid` that owns the storage folder; everything runs as this user.
     owner: Option<(u32, u32)>,
     url: Option<String>,
+    /// Goes along with every command as its environment, so that no value of it can be read in the list of processes.
+    extra: Vec<(String, String)>,
 }
 
 /// The two secrets that make the database readable. Never shown, never logged.
@@ -190,18 +197,23 @@ pub enum Web {
     Unknown(String),
 }
 
+/// In MB.
+pub struct Room {
+    pub disk: Option<u64>,
+    pub memory: Option<u64>,
+}
+
 impl Panel {
     pub fn find(wanted: Option<&str>, url: Option<String>) -> Result<Self, String> {
-        let place = match wanted {
-            Some(w) if w.starts_with("docker:") => Place::Docker(w[7..].to_string()),
-            Some(w) => Place::Host(whole(w)),
-            None => match on_this_machine() {
-                Some(folder) => Place::Host(folder),
-                None => Self::in_docker()?,
-            },
-        };
-        let mut panel = Panel { place, owner: None, url };
-        let found = panel.sh(FIND, &[], &[], false)?;
+        let mut panel = Panel::at(Self::place(wanted)?, None, url);
+        if let Place::Docker(name) = &panel.place {
+            // In the middle of a move byp itself has stopped it: then only the move says what to do.
+            if let Some(why) = crate::moving::unfinished(Some(&format!("docker:{name}"))) {
+                return Err(why);
+            }
+            crate::standin::need(name)?;
+        }
+        let found = panel.read(FIND, &[], &[], false)?;
         if let Some(old) = found.text().strip_prefix("v1 ") {
             return Err(v1_words(&panel.place_text(), old));
         }
@@ -221,6 +233,49 @@ impl Panel {
         Ok(panel)
     }
 
+    fn place(wanted: Option<&str>) -> Result<Place, String> {
+        Ok(match wanted {
+            Some(w) if w.starts_with("docker:") => Place::Docker(w[7..].to_string()),
+            Some(w) => Place::Host(whole(w)),
+            None => match on_this_machine() {
+                Some(folder) => Place::Host(folder),
+                None => Self::in_docker()?,
+            },
+        })
+    }
+
+    /// A panel the caller knows already.
+    pub fn at(place: Place, owner: Option<(u32, u32)>, url: Option<String>) -> Self {
+        Panel { place, owner, url, extra: Vec::new() }
+    }
+
+    /// The same panel, with these values in the environment of every command.
+    pub fn with(&self, extra: Vec<(String, String)>) -> Self {
+        Panel { place: self.place.clone(), owner: self.owner, url: self.url.clone(), extra }
+    }
+
+    pub fn owner(&self) -> Option<(u32, u32)> {
+        self.owner
+    }
+
+    /// Whatever panel is there: 1 or 2, its version, and whether Blueprint is in it.
+    pub fn any(wanted: Option<&str>, url: Option<String>) -> Result<(Self, u8, String, bool), String> {
+        let mut panel = Panel::at(Self::place(wanted)?, None, url);
+        let found = panel.read(FIND, &[], &[], false)?;
+        let text = found.text();
+        let (kind, blueprint) = match text.strip_prefix("v1 ") {
+            Some(rest) => (1, rest.contains("blueprint")),
+            None if found.ok => (2, false),
+            None if found.err.contains("permission denied") => return Err("Docker does not let you look into that container. Run byp with sudo.".into()),
+            None => return Err(format!("There is no Pterodactyl panel here: {}. Say where it is with --panel /path/to/panel or --panel docker:NAME.", panel.place_text())),
+        };
+        let ids = panel.sh("[ -d storage ] && exec stat -Lc '%u %g' storage", &[], &[], false)?.text();
+        let mut ids = ids.split_whitespace().filter_map(|n| n.parse().ok());
+        panel.owner = ids.next().zip(ids.next());
+        let version = panel.version()?;
+        Ok((panel, kind, version, blueprint))
+    }
+
     fn in_docker() -> Result<Place, String> {
         let names = Self::containers()?;
         // Nothing for v2, but one made for v1: looking at it gives the right words.
@@ -228,7 +283,7 @@ impl Panel {
             return Ok(Place::Docker(old));
         }
         match names.as_slice() {
-            [] => Err("No panel found. Say where it is with --panel /path/to/panel or --panel docker:NAME.".into()),
+            [] => Self::fallen().map(Place::Docker).ok_or_else(|| "No panel found. Say where it is with --panel /path/to/panel or --panel docker:NAME.".into()),
             [one] => Ok(Place::Docker(one.clone())),
             many => Err(format!("There are several panels: {}. Pick one with --panel docker:NAME.", many.join(", "))),
         }
@@ -238,6 +293,14 @@ impl Panel {
     pub fn containers() -> Result<Vec<String>, String> {
         let text = Self::running()?;
         Ok(text.lines().filter_map(|l| l.split_once('\t')).filter(|(_, image)| image.contains("pterodactyl/panel")).map(|(name, _)| name.to_string()).collect())
+    }
+
+    /// The one container of a panel on this machine that is there and does not run.
+    fn fallen() -> Option<String> {
+        let list = docker().args(["ps", "-a", "--filter", "status=exited", "--format", "{{.Names}}\t{{.Image}}"]).output().ok()?;
+        let text = String::from_utf8_lossy(&list.stdout).into_owned();
+        let mut names = text.lines().filter_map(|l| l.split_once('\t')).filter(|(_, image)| image.contains("pterodactyl/panel")).map(|(name, _)| name.to_string());
+        names.next().filter(|_| names.next().is_none())
     }
 
     /// Every running container with the image it was made from.
@@ -328,6 +391,22 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
         self.sh("[ -e storage/framework/down ] && echo closed", &[], &[], true).is_ok_and(|o| o.text().contains("closed"))
     }
 
+    /// What a command has to add to find this panel, when byp would not come here on its own.
+    pub fn must_be_named(&self, remembered: Option<&str>) -> Option<String> {
+        let name = match &self.place {
+            Place::Host(dir) => dir.clone(),
+            Place::Docker(name) => format!("docker:{name}"),
+        };
+        if let Some(known) = remembered {
+            return (known != name).then_some(name);
+        }
+        let alone = match &self.place {
+            Place::Host(dir) => on_this_machine().is_some_and(|d| d == *dir),
+            Place::Docker(_) => on_this_machine().is_none() && Self::containers().is_ok_and(|all| all.len() == 1),
+        };
+        (!alone).then_some(name)
+    }
+
     pub fn place_text(&self) -> String {
         match &self.place {
             Place::Host(dir) => dir.clone(),
@@ -336,8 +415,14 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
     }
 
     /// Runs a fixed script in the panel folder. `off` keeps every extension out of the way.
-    fn sh(&self, script: &str, args: &[&str], stdin: &[u8], off: bool) -> Result<Output, String> {
+    pub fn sh(&self, script: &str, args: &[&str], stdin: &[u8], off: bool) -> Result<Output, String> {
         self.run(script, args, stdin, off, self.owner)
+    }
+
+    /// The same for what only looks or hands something over: it ends when nothing comes for ten minutes. A command that changes the
+    /// database is never ended like that, for nobody knows how far it is.
+    pub fn read(&self, script: &str, args: &[&str], stdin: &[u8], off: bool) -> Result<Output, String> {
+        self.run_for(script, args, stdin, off, self.owner, Some(still::most()))
     }
 
     fn command(&self, script: &str, args: &[&str], off: bool, owner: Option<(u32, u32)>) -> Command {
@@ -357,6 +442,7 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
                 if off {
                     c.env("PTERODACTYL_EXTENSIONS_ENABLED", "false");
                 }
+                c.envs(self.extra.iter().map(|(name, value)| (name, value)));
                 c
             }
             Place::Docker(name) => {
@@ -368,7 +454,10 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
                 if off {
                     c.args(["-e", "PTERODACTYL_EXTENSIONS_ENABLED=false"]);
                 }
-                c.args([name, "sh"]);
+                for (name, value) in &self.extra {
+                    c.args(["-e", name]).env(name, value);
+                }
+                c.args([crate::standin::name(name).as_str(), "sh"]);
                 c
             }
         };
@@ -377,26 +466,89 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
         command
     }
 
-    fn run(&self, script: &str, args: &[&str], stdin: &[u8], off: bool, owner: Option<(u32, u32)>) -> Result<Output, String> {
-        let mut child = self.command(script, args, off, owner).spawn().map_err(|e| format!("The panel cannot be reached: {e}."))?;
+    pub fn run(&self, script: &str, args: &[&str], stdin: &[u8], off: bool, owner: Option<(u32, u32)>) -> Result<Output, String> {
+        self.run_for(script, args, stdin, off, owner, None)
+    }
+
+    fn run_for(&self, script: &str, args: &[&str], stdin: &[u8], off: bool, owner: Option<(u32, u32)>, most: Option<Duration>) -> Result<Output, String> {
+        let mut out = Vec::new();
+        let (ok, err) = self.pipe(script, args, (&mut &*stdin, Some(stdin.len())), &mut out, (off, owner), most)?;
+        Ok(Output { ok, out, err })
+    }
+
+    /// The same for what is too large to be held in memory, with its length if that is known. Returns whether it went well, and what it said about it.
+    pub fn pipe(&self, script: &str, args: &[&str], (stdin, length): (&mut (dyn Read + Send), Option<usize>), out: &mut dyn Write, (off, owner): (bool, Option<(u32, u32)>), most: Option<Duration>) -> Result<(bool, String), String> {
+        // Docker can lose the end of the input when it comes before the command has started, and PHP would wait for it for ever. So the length is told,
+        // or it goes in pieces with the length of each before it, and an empty one at the end.
+        const COUNTED: &str = r#"n=$1 s=$2; shift 2; [ "$n" != 0 ] || exec sh -c "$s" byp "$@" </dev/null; head -c "$n" | sh -c "$s" byp "$@""#;
+        const PIECES: &str = r#"p=$1 s=$2; shift 2; php -d display_errors=0 -r "$p" | sh -c "$s" byp "$@""#;
+        const JOIN: &str = r#"$get = function ($n) { $all = ''; while (strlen($all) < $n) { $part = fread(STDIN, $n - strlen($all)); if ($part === false || $part === '') exit(1); $all .= $part; } return $all; };
+while ($n = unpack('N', $get(4))[1]) { if (!fwrite(STDOUT, $get($n))) exit(1); }"#;
+        let docker = matches!(self.place, Place::Docker(_));
+        let count = length.map(|n| n.to_string());
+        let mut command = match &count {
+            _ if !docker => self.command(script, args, off, owner),
+            Some(count) => self.command(COUNTED, &[&[count.as_str(), script], args].concat(), off, owner),
+            None => self.command(PIECES, &[&[JOIN, script], args].concat(), off, owner),
+        };
+        let mut child = command.spawn().map_err(|e| format!("The panel cannot be reached: {e}."))?;
         let mut input = child.stdin.take().ok_or("no input")?;
-        let mut errors = child.stderr.take().ok_or("no errors")?;
         let mut output = child.stdout.take().ok_or("no output")?;
+        let errors = child.stderr.take().ok_or("no errors")?;
+        let (heard, late) = (still::from_now(), AtomicBool::new(false));
+        let child = Mutex::new(child);
         std::thread::scope(|scope| {
+            let heard = &heard;
             scope.spawn(move || {
                 // The other side may stop reading early; its exit code tells.
-                let _ = input.write_all(stdin);
+                let mut stdin = Heard { from: stdin, at: heard };
+                let _ = if docker && length.is_none() { in_pieces(&mut stdin, &mut input) } else { std::io::copy(&mut stdin, &mut input).map(|_| ()) };
             });
             let err = scope.spawn(move || {
                 let mut text = Vec::new();
-                let _ = errors.read_to_end(&mut text);
+                let _ = Heard { from: errors, at: heard }.read_to_end(&mut text);
                 String::from_utf8_lossy(&text).into_owned()
             });
-            let mut out = Vec::new();
-            output.read_to_end(&mut out).map_err(|e| e.to_string())?;
-            let status = child.wait().map_err(|e| e.to_string())?;
-            Ok(Output { ok: status.success(), out, err: err.join().unwrap_or_default() })
+            let (over, ended) = std::sync::mpsc::channel::<()>();
+            if let Some(most) = most {
+                let (child, late) = (&child, &late);
+                scope.spawn(move || {
+                    while ended.recv_timeout(Duration::from_millis(500).min(most)) == Err(RecvTimeoutError::Timeout) {
+                        if still::silent(heard) > most {
+                            late.store(true, Ordering::Relaxed);
+                            self.end(child);
+                            break;
+                        }
+                    }
+                });
+            }
+            let copied = std::io::copy(&mut Heard { from: &mut output, at: heard }, out);
+            // With this end closed, a command that is still writing stops too.
+            drop(output);
+            let status = loop {
+                let status = child.lock().map_err(|e| e.to_string())?.try_wait().map_err(|e| e.to_string());
+                match status {
+                    Ok(None) => std::thread::sleep(Duration::from_millis(1)),
+                    Ok(Some(status)) => break Ok(status),
+                    Err(why) => break Err(why),
+                }
+            };
+            drop(over);
+            if late.load(Ordering::Relaxed) {
+                return Err(format!("The panel gave no answer for {} minutes, so byp stopped waiting", most.unwrap_or_default().as_secs() / 60));
+            }
+            copied.map_err(|e| e.to_string())?;
+            Ok((status?.success(), err.join().unwrap_or_default()))
         })
+    }
+
+    /// Ends a call, on the machine itself with everything it started.
+    fn end(&self, child: &Mutex<Child>) {
+        let Ok(mut child) = child.lock() else { return };
+        if matches!(self.place, Place::Host(_)) && is_root() {
+            let _ = Command::new("kill").args(["-KILL", &format!("-{}", child.id())]).status();
+        }
+        let _ = child.kill();
     }
 
     pub fn artisan(&self, args: &[&str], off: bool) -> Result<Output, String> {
@@ -404,9 +556,27 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
         self.sh("exec php -d mysqlnd.net_read_timeout=600 artisan \"$@\" --no-ansi --no-interaction </dev/null", args, &[], off)
     }
 
-    /// Hands the notes to the section in the admin area.
+    /// The version of PHP the panel's commands run with.
+    pub fn php(&self) -> Result<String, String> {
+        let said = self.sh("exec php -r 'echo PHP_VERSION;' </dev/null", &[], &[], true)?;
+        if said.ok { Ok(said.text()) } else { Err(said.reason()) }
+    }
+
+    /// Runs a script of ours as a file, because it starts itself once more. Its last line is the answer.
+    pub fn php_file(&self, script: &str, args: &[&str]) -> Result<String, String> {
+        // Also for commands that only look and hold no lock, so it is not named like what a change hands over.
+        let path = self.stage_as("/tmp/byteprint.", script.as_bytes(), false)?;
+        let done = self.sh("f=$1; shift; exec php -d mysqlnd.net_read_timeout=60 \"$f\" \"$@\" </dev/null", &[&[path.as_str()], args].concat(), &[], true);
+        self.unstage(&path);
+        let done = done?;
+        if done.ok { Ok(done.text()) } else { Err(done.reason()) }
+    }
+
+    /// Hands the notes to the section in the admin area. Switched off it has no such command, and asking for it would be an error in the log.
+    /// The panel alone says whether it is there: byp forgets what it installed when that is undone.
     pub fn note(&self, notes: &[u8]) -> Result<Output, String> {
-        self.sh("exec php artisan byteprint:note --no-ansi --no-interaction", &[], notes, false)
+        const NOTE: &str = "$do = Illuminate\\Support\\Facades\\Artisan::class; exit(isset($do::all()['byteprint:note']) ? $do::call('byteprint:note') : 0);";
+        self.sh("[ -f extensions/byteprint/extension.json ] || exit 0; exec php -d display_errors=stderr -r \"$1\"", &[&format!("{BOOT} {NOTE}")], notes, false)
     }
 
     /// extension.json as it lies in the panel. The caller has checked the name.
@@ -420,7 +590,35 @@ if cat > "$f.part" && [ -s "$f.part" ]; then sync "$f.part" 2>/dev/null; mv -f "
         if read.ok { Ok(read.text()) } else { Err(format!("The log cannot be read: {}.", read.reason())) }
     }
 
+    /// Whether something listens where the panel looks for its database. Without this every command of the panel waits for it on its own, and
+    /// all together for minutes. Asked once; a socket, an address in one piece or anything else unusual is left to the panel.
+    pub fn database_there(&self) -> Result<(), String> {
+        const ASK: &str = r#"command -v timeout >/dev/null || exit 0
+timeout 12 php -d display_errors=0 -r "$1" </dev/null; code=$?; case $code in 124|137|143) echo late;; esac; true"#;
+        const LOOK: &str = r#"$c = is_file('bootstrap/cache/config.php') ? (include 'bootstrap/cache/config.php')['database'] ?? null : null;
+if ($c) { $c = $c['connections'][$c['default']] ?? []; } else {
+  $f = is_readable('.env') ? (string) file_get_contents('.env') : '';
+  $e = function ($n) use ($f) { $v = getenv($n); if ($v !== false) { return $v; } return preg_match('/^\h*(?:export\h+)?'.$n.'\h*=\h*(["\']?)([^"\'\s#]*)\1/m', $f, $m) ? $m[2] : ''; };
+  $c = ['driver' => $e('DB_CONNECTION') ?: 'mysql', 'url' => $e('DB_URL') ?: $e('DATABASE_URL'), 'unix_socket' => $e('DB_SOCKET'), 'host' => $e('DB_HOST') ?: '127.0.0.1', 'port' => $e('DB_PORT') ?: '3306'];
+}
+$h = $c['host'] ?? null; $p = (int) ($c['port'] ?? 0);
+if (!in_array($c['driver'] ?? '', ['mysql', 'mariadb'], true) || !empty($c['url']) || !empty($c['unix_socket']) || !is_string($h) || $h === 'localhost' || !$p) { exit; }
+echo "at $h:$p\n"; $t = microtime(true); do { if (@fsockopen($h, $p, $no, $why, 5)) { echo 'there'; exit; } usleep(500000); } while (microtime(true) - $t < 3); echo 'gone';"#;
+        static ASKED: std::sync::Once = std::sync::Once::new();
+        let mut answer = Ok(());
+        ASKED.call_once(|| {
+            let Ok(got) = self.sh(ASK, &[LOOK], &[], false) else { return };
+            let text = got.text();
+            if let Some(place) = text.lines().find_map(|l| l.strip_prefix("at ")) && text.lines().any(|l| l == "gone" || l == "late") {
+                let start = if matches!(self.place, Place::Docker(_)) { "Is its container running? docker ps -a shows it" } else { "Is it running on that machine? For example: systemctl status mariadb" };
+                answer = Err(format!("The panel's database does not answer at {}. No extension is why, and nothing was changed. {start}. Start it, then run the command again.", package::plain(place)));
+            }
+        });
+        answer
+    }
+
     pub fn state(&self) -> Result<State, String> {
+        self.database_there()?;
         const READ: &str = r#"php -d mysqlnd.net_read_timeout=60 artisan p:extension:list --no-ansi --no-interaction </dev/null
 printf '\n\036theme\n'; php -d mysqlnd.net_read_timeout=60 artisan p:theme:list --no-ansi --no-interaction </dev/null
 [ ! -e storage/framework/down ] || printf '\n\036closed\n'
@@ -434,12 +632,12 @@ printf '\n\036rows\n'; php -d display_errors=0 -d mysqlnd.net_read_timeout=60 -r
 try { echo json_encode($db->table('extensions')->pluck('identifier')); } catch (Throwable $e) { try { $db->select('select 1'); } catch (Throwable) { echo 'gone'; } }"#;
         let rows = format!("{BOOT} {ROWS}");
         let mut crashed = false;
-        let mut read = self.sh(READ, &[&rows], &[], false)?;
+        let mut read = self.read(READ, &[&rows], &[], false)?;
         let answered = |o: &Output| o.text().split('\u{1e}').next().is_some_and(|t| t.contains("| ID") || t.contains("No extensions installed"));
         if !answered(&read) {
             crashed = true;
             let first = read.reason();
-            read = self.sh(READ, &[&rows], &[], true)?;
+            read = self.read(READ, &[&rows], &[], true)?;
             if !answered(&read) {
                 return Err(self.unusable(&read, &first));
             }
@@ -516,11 +714,40 @@ try { echo json_encode($db->table('extensions')->pluck('identifier')); } catch (
         format!("The panel does not answer, even with every extension off: {first}")
     }
 
+    /// The name of the web server, when it sends the panel's own files uncompressed. Nothing when it compresses or cannot be asked.
+    /// First by the address people use, for a proxy in front can compress too.
+    pub fn uncompressed(&self) -> Option<String> {
+        const ASK: &str = r#"$files = array_filter(glob('public/assets/*.js') ?: [], fn ($f) => filesize($f) > 4096); usort($files, fn ($a, $b) => filesize($a) <=> filesize($b));
+if (!$files) exit; preg_match('/^APP_URL=[\"\']?([^\"\'\s]+)/m', (string) @file_get_contents('.env'), $m);
+foreach (array_unique(array_filter([$argv[1], getenv('APP_URL') ?: ($m[1] ?? ''), 'http://127.0.0.1'])) as $u) {
+  $c = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5, 'protocol_version' => 1.1, 'header' => "Accept-Encoding: gzip, br\r\nConnection: close"], 'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
+  $b = @file_get_contents(rtrim($u, '/').'/assets/'.basename($files[0]), false, $c); $said = strtolower(implode("\n", $http_response_header ?? [])); $http_response_header = [];
+  if (!preg_match('~^http/\S+ 200~', $said) || !preg_match('~\ncontent-type: *(text|application)/(x-)?javascript~', $said)) continue;
+  if (!str_contains($said, "\ncontent-encoding:")) { preg_match('~\nserver: *([a-z]+)~', $said, $s); echo 'plain ', $s[1] ?? ''; }
+  exit;
+}"#;
+        if self.falls().is_some() {
+            return None;
+        }
+        let got = self.sh("exec php -d display_errors=0 -r \"$1\" -- \"$2\"", &[ASK, self.url.as_deref().unwrap_or("")], &[], true).ok()?;
+        got.text().trim_end_matches('\n').strip_prefix("plain ").map(str::to_string)
+    }
+
+    /// The name of its container when that one ends by itself and byp works in one beside it.
+    pub fn falls(&self) -> Option<&str> {
+        let Place::Docker(name) = &self.place else { return None };
+        (crate::standin::name(name) != *name).then_some(name)
+    }
+
     /// Whether people can open the panel. A crash can still answer 200 with an empty page.
     pub fn web(&self) -> Web {
         const ASK: &str = r#"$u = $argv[1]; if ($u === '') { $u = 'http://127.0.0.1/'; if ($argv[2] === 'host') { preg_match('/^APP_URL=[\"\']?([^\"\'\s]+)/m', (string) @file_get_contents('.env'), $m); if (!$m) { echo '0 0'; exit; } $u = $m[1]; } }
 $c = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 20], 'ssl' => ['verify_peer' => false, 'verify_peer_name' => false]]);
 $b = @file_get_contents($u, false, $c); $s = 0; foreach ($http_response_header ?? [] as $h) { if (preg_match('~^HTTP/\S+ (\d+)~', $h, $m)) { $s = $m[1]; } } echo $s, ' ', strlen(trim((string) $b));"#;
+        if self.falls().is_some() {
+            // Whether an extension is why, PHP itself says: State.crashed.
+            return Web::Unknown("its container stops as soon as it starts".into());
+        }
         let kind = if matches!(self.place, Place::Host(_)) { "host" } else { "docker" };
         let Ok(got) = self.sh("exec php -d display_errors=0 -r \"$1\" -- \"$2\" \"$3\"", &[ASK, self.url.as_deref().unwrap_or(""), kind], &[], true) else {
             return Web::Unknown("no answer".into());
@@ -535,22 +762,130 @@ $b = @file_get_contents($u, false, $c); $s = 0; foreach ($http_response_header ?
         }
     }
 
+    /// How everything begins that a change hands over. Named after the panel, for several on one machine share /tmp.
+    fn handed(&self) -> String {
+        format!("/tmp/byteprint.{}.", &package::hex(&sha2::Sha256::digest(self.key().as_bytes()))[..10])
+    }
+
     /// Hands bytes to the panel's user as a temporary file or unpacked folder, and returns its path.
     fn stage(&self, bytes: &[u8], unpack: bool) -> Result<String, String> {
+        self.stage_as(&self.handed(), bytes, unpack)
+    }
+
+    fn stage_as(&self, begins: &str, bytes: &[u8], unpack: bool) -> Result<String, String> {
         let script = if unpack {
-            "umask 077; d=$(mktemp -d /tmp/byteprint.XXXXXX) && tar -xpzf - -C \"$d\" && echo \"$d\""
+            "umask 077; d=$(mktemp -d \"$1XXXXXX\") && tar -xpzf - -C \"$d\" && echo \"$d\""
         } else {
-            "umask 077; f=$(mktemp /tmp/byteprint.XXXXXX) && cat > \"$f\" && echo \"$f\""
+            "umask 077; f=$(mktemp \"$1XXXXXX\") && cat > \"$f\" && echo \"$f\""
         };
-        let staged = self.sh(script, &[], bytes, true)?;
+        let staged = self.sh(script, &[begins], bytes, true)?;
         let path = staged.text().trim().to_string();
         if staged.ok && path.starts_with("/tmp/byteprint.") { Ok(path) } else { Err(format!("The package could not be handed to the panel: {}", staged.reason())) }
     }
 
-    fn unstage(&self, path: &str) {
+    /// Several packages into one folder of the panel's machine, each under its name.
+    pub fn stage_all(&self, packages: &[(&str, &[u8])]) -> Result<String, String> {
+        let broken = |e: std::io::Error| format!("The packages could not be handed over: {e}.");
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        for (id, bytes) in packages {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_mode(0o600);
+            tar.append_data(&mut header, format!("{id}.byp"), *bytes).map_err(broken)?;
+        }
+        let all = tar.into_inner().and_then(flate2::write::GzEncoder::finish).map_err(broken)?;
+        self.stage(&all, true)
+    }
+
+    /// The panel goes on with what it was told when the byp that said it is gone. Whoever holds the lock waits for that, or both change the panel at once.
+    /// Whatever works with something handed over has the path in its command line until it ends. What gets all of it through its input says `byteprint-load`.
+    pub fn let_finish(&self) -> Result<(), String> {
+        const AT_WORK: &str = r#"for p in /proc/[0-9]*/cmdline; do tr '\0' ' ' <"$p" 2>/dev/null | grep -qE '[b]yteprint-(many|load)|artisan ([p]:extension:(install|remove|enable|disable)|[m]igrate)|'"$1"'[A-Za-z0-9]' && { echo yes; exit 0; }; done; echo no"#;
+        for _ in 0..300 {
+            if self.sh(AT_WORK, &[&self.handed()], &[], true).map_or(true, |o| o.text().trim() != "yes") {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+        Err("The panel is still busy with the last change after five minutes, so nothing was changed. Try again when that is done. If it never ends, restart the panel first.".into())
+    }
+
+    /// Several of the panel's own commands, one after the other in one start of PHP: starting it is most of the time each of them takes.
+    /// One that ends the process is told, and the next ones get a new start.
+    pub fn many(&self, commands: &[Vec<String>]) -> Vec<Result<(), String>> {
+        const RUN: &str = r#"require 'vendor/autoload.php'; $app = require 'bootstrap/app.php'; $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+foreach (json_decode(stream_get_contents(STDIN), true) as $n => $words) {
+    $out = new Symfony\Component\Console\Output\BufferedOutput();
+    try { $code = $kernel->handle(new Symfony\Component\Console\Input\ArgvInput(['artisan', ...$words, '--no-ansi', '--no-interaction']), $out); } catch (Throwable $e) { $code = 1; $out->write($e->getMessage()); }
+    fwrite(STDOUT, "\nbyp ".json_encode([$n, $code, substr($out->fetch(), 0, 4000)], JSON_INVALID_UTF8_SUBSTITUTE)."\n");
+}"#;
+        let mut answers: Vec<Result<(), String>> = Vec::new();
+        while answers.len() < commands.len() {
+            let rest = &commands[answers.len()..];
+            let input = serde_json::to_vec(rest).unwrap_or_default();
+            let done = self.sh("exec php -d mysqlnd.net_read_timeout=600 -r \"$1\" byteprint-many", &[RUN], &input, false);
+            let text = done.as_ref().map(Output::text).unwrap_or_default();
+            let before = answers.len();
+            for line in text.lines().filter_map(|l| l.strip_prefix("byp ")) {
+                let Ok((n, code, said)) = serde_json::from_str::<(usize, i64, String)>(line) else { continue };
+                if before + n != answers.len() || answers.len() == commands.len() {
+                    break;
+                }
+                let words = Output { ok: code == 0, out: said.into_bytes(), err: String::new() };
+                answers.push(if code == 0 && !words.text().trim().is_empty() { Ok(()) } else { Err(words.reason()) });
+            }
+            if answers.len() < commands.len() {
+                answers.push(Err(match &done {
+                    Ok(o) if !o.err.trim().is_empty() => Output { ok: false, out: Vec::new(), err: o.err.clone() }.reason(),
+                    Ok(_) => "it ended the panel's command line".into(),
+                    Err(why) => why.clone(),
+                }));
+            }
+        }
+        answers
+    }
+
+    /// Those of these names under which something lies in the panel: a folder, settings or a note of the panel.
+    pub fn lying(&self, ids: &[&str]) -> Result<Vec<String>, String> {
+        const LOOK: &str = r#"require 'vendor/autoload.php'; $app = require 'bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); try {
+$db = $app->make('db'); foreach (array_slice($argv, 1) as $id) { if (file_exists("extensions/$id") || $db->table('extensions')->where('identifier', $id)->exists() || $db->table('extension_settings')->where('extension', $id)->exists()) echo "lies $id\n"; } echo "all\n"; } catch (Throwable $e) { echo 'why ', strtok($e->getMessage(), "\n"), "\n"; }"#;
+        let mut args = vec![LOOK];
+        args.extend(ids);
+        let got = self.sh("c=$1; shift; exec php -r \"$c\" -- \"$@\"", &args, &[], true)?;
+        let text = got.text();
+        if !text.lines().any(|l| l == "all") {
+            return Err(text.lines().find_map(|l| l.strip_prefix("why ")).map_or_else(|| got.reason(), |why| format!("The panel cannot look into its own tables: {}. byp doctor says more.", package::plain(why))));
+        }
+        Ok(text.lines().filter_map(|l| l.strip_prefix("lies ")).map(String::from).collect())
+    }
+
+    /// What is free where the extensions lie, and the memory the panel may still take, in MB. Nothing when it cannot be told.
+    pub fn room(&self) -> Room {
+        const LOOK: &str = r#"d=extensions; [ -d "$d" ] || d=.
+echo "disk $(df -Pk "$d" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')"
+free=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null)
+most=$(cat /sys/fs/cgroup/memory.max 2>/dev/null)
+case $most in ''|max|*[!0-9]*) ;; *)
+    used=$(cat /sys/fs/cgroup/memory.current); cache=$(awk '$1 == "inactive_file" { print $2 }' /sys/fs/cgroup/memory.stat)
+    own=$(( (most - used + ${cache:-0}) / 1048576 )); [ "$own" -lt "${free:-999999}" ] && free=$own;;
+esac
+echo "memory $free""#;
+        let text = self.sh(LOOK, &[], &[], true).map(|o| o.text()).unwrap_or_default();
+        let find = |what: &str| text.lines().find_map(|l| l.strip_prefix(what)?.trim().parse().ok());
+        Room { disk: find("disk "), memory: find("memory ") }
+    }
+
+    pub fn unstage(&self, path: &str) {
         if path.starts_with("/tmp/byteprint.") {
             let _ = self.sh("rm -rf -- \"$1\"", &[path], &[], true);
         }
+    }
+
+    /// Clears what a byp that was killed had handed over. Only for whoever holds the lock. What a command in the panel still works with stays.
+    pub fn sweep(&self) {
+        const SWEEP: &str = r#"busy=$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' ' ')
+for p in "$1"*; do [ -e "$p" ] || continue; case "$busy" in *"$p"*) ;; *) rm -rf -- "$p";; esac; done"#;
+        let _ = self.sh(SWEEP, &[&self.handed()], &[], true);
     }
 
     pub fn install(&self, archive: &[u8], enable: bool, off: bool) -> Result<(), String> {
@@ -759,7 +1094,7 @@ Illuminate\Support\Facades\Artisan::call('route:clear'); Illuminate\Support\Faca
 
     /// Adds saved uploads again. Newer ones stay.
     pub fn put_uploads(&self, saved: &[u8]) -> Result<(), String> {
-        let done = self.sh("d=storage/app/private/extension-files; mkdir -p \"$d\" && tar -xzf - -C \"$d\"", &[], saved, true)?;
+        let done = self.sh(": byteprint-load; d=storage/app/private/extension-files; mkdir -p \"$d\" && tar -xzf - -C \"$d\"", &[], saved, true)?;
         if done.ok { Ok(()) } else { Err(format!("The uploaded files could not be put back: {}", done.reason())) }
     }
 
@@ -891,13 +1226,13 @@ done"#;
 
     /// Loads a copy, then drops tables that did not exist when it was made.
     pub fn restore(&self, sql: &[u8]) -> Result<(), String> {
-        let code = format!("{BOOT} exit($run(['mariadb', 'mysql'], ['--default-character-set=utf8mb4'], STDIN, STDOUT));");
+        let code = format!("/* byteprint-load */ {BOOT} exit($run(['mariadb', 'mysql'], ['--default-character-set=utf8mb4'], STDIN, STDOUT));");
         let loaded = self.sh("exec php -d display_errors=stderr -r \"$1\"", &[&code], sql, true)?;
         if !loaded.ok {
             return Err(format!("The database copy could not be loaded: {}", loaded.err.trim().lines().last().unwrap_or("no reason given")));
         }
         let tables = tables_in(sql);
-        let code = format!("{BOOT} $keep = array_slice($argv, 1); if (count($keep) < 10) exit(5); $s = Illuminate\\Support\\Facades\\Schema::getFacadeRoot(); $s->disableForeignKeyConstraints(); foreach ($s->getTables($c['database']) as $t) if (!in_array($t['name'], $keep, true)) $s->drop($t['name']);");
+        let code = format!("/* byteprint-load */ {BOOT} $keep = array_slice($argv, 1); if (count($keep) < 10) exit(5); $s = Illuminate\\Support\\Facades\\Schema::getFacadeRoot(); $s->disableForeignKeyConstraints(); foreach ($s->getTables($c['database']) as $t) if (!in_array($t['name'], $keep, true)) $s->drop($t['name']);");
         let mut args = vec![code.as_str()];
         args.extend(tables.iter().map(String::as_str));
         let cleaned = self.sh("c=$1; shift; exec php -d display_errors=stderr -r \"$c\" -- \"$@\"", &args, &[], true)?;
@@ -960,6 +1295,21 @@ fn parse_leftovers(text: &str) -> Vec<Leftover> {
     text.lines().filter_map(read).collect()
 }
 
+fn in_pieces(from: &mut dyn Read, to: &mut dyn Write) -> std::io::Result<()> {
+    let mut piece = vec![0; 1 << 16];
+    loop {
+        let n = match from.read(&mut piece) {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            n => n?,
+        };
+        to.write_all(&(n as u32).to_be_bytes())?;
+        to.write_all(&piece[..n])?;
+        if n == 0 {
+            return to.flush();
+        }
+    }
+}
+
 /// Docker, or Podman on a machine that only has that.
 pub fn docker() -> Command {
     static NAME: std::sync::OnceLock<&str> = std::sync::OnceLock::new();
@@ -1014,7 +1364,7 @@ fn v1_words(place: &str, found: &str) -> String {
     let (version, with) = found.strip_suffix("blueprint").map_or((found.as_str(), ""), |v| (v.trim(), " with Blueprint"));
     let version = if version.is_empty() { String::new() } else { format!(" ({version})") };
     format!("This is a Pterodactyl v1 panel{version}{with}: {place}. Byteprint is for v2, so nothing was changed. \
-        Keep using Blueprint there, or bring the panel to v2 first: https://docs.pterodactyl.io/v2/upgrading/upgrading-from-v1 \
+        Keep using Blueprint there, or bring the panel to v2 first: byp move --look says what would happen and changes nothing. \
         Extensions can come along: byp convert <file>. If you have a v2 panel somewhere else, say where with --panel.")
 }
 
@@ -1054,7 +1404,7 @@ fn active_theme(table: &str) -> (String, Option<String>) {
 }
 
 /// `docker-panel-1` stays as it is. Where a character had to be replaced, or the name is long, a short sum of the real one keeps it apart.
-fn key_for(name: &str) -> String {
+pub fn key_for(name: &str) -> String {
     let short: String = name.chars().take(80).map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect();
     if short == name { short } else { format!("{}-{}", short.trim_end_matches('-'), &package::hex(&sha2::Sha256::digest(name.as_bytes()))[..10]) }
 }
@@ -1104,6 +1454,26 @@ fn parse_table(text: &str) -> BTreeMap<String, Line> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_call_that_only_looks_ends_when_nothing_comes() {
+        let panel = Panel::at(Place::Host("/tmp".into()), None, None);
+        let begun = std::time::Instant::now();
+        let most = Some(Duration::from_millis(600));
+        assert!(panel.run_for("echo a; exec sleep 20", &[], b"", false, None, most).err().is_some_and(|why| why.contains("no answer")));
+        assert!(begun.elapsed() < Duration::from_secs(10));
+        // One that goes on giving signs may take longer.
+        assert_eq!(panel.run_for("for n in 1 2 3 4 5; do echo $n; sleep 0.3; done; cat", &[], b"in", false, None, most).unwrap().text(), "1\n2\n3\n4\n5\nin");
+        assert!(!panel.run("exit 3", &[], &[], false, None).unwrap().ok);
+    }
+
+    #[test]
+    fn a_stream_ends_with_an_empty_piece() {
+        let mut out = Vec::new();
+        in_pieces(&mut &b"abc"[..], &mut out).unwrap();
+        assert_eq!(out, b"\0\0\0\x03abc\0\0\0\0");
+    }
 
     #[cfg(unix)]
     #[test]

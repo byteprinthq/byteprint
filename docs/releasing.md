@@ -3,6 +3,8 @@
 A tag such as `v0.3.0` starts `.github/workflows/release.yml`. It builds `byp` for Linux and Windows, runs the tests, writes
 `SHA256SUMS` and makes a **draft** release. Somebody looks at it and publishes it.
 
+Before that, on a test panel with every extension: `bench/weight.sh <container> <address>`. It fails when a page became too heavy.
+
 `byp self-update` and `install.sh` compare every download with `SHA256SUMS`. That finds a broken download. It does not help when
 somebody gets into the project on GitHub and changes both files. A signature does: it is made with a key that is not needed to
 publish, and `byp` carries the public half in itself.

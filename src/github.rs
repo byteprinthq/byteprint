@@ -109,6 +109,11 @@ pub fn is(what: &str) -> bool {
 }
 
 impl Place {
+    /// One file of one release of that project. GitHub does not tell big letters from small ones in a name.
+    pub fn is_file_of(&self, project: &str) -> bool {
+        self.tag.is_some() && self.file.is_some() && self.project.eq_ignore_ascii_case(project)
+    }
+
     pub fn new(link: &str) -> Result<Self, String> {
         let wrong = || format!("{} is not a project on GitHub. It looks like https://github.com/name/project", plain(link));
         let path = link.split_once("github.com/").ok_or_else(wrong)?.1;

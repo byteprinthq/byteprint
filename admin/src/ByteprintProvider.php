@@ -9,6 +9,8 @@ class ByteprintProvider extends ExtensionProvider
 {
     public function register(): void
     {
+        Guard::watch($this->app);
+        Bridge::build();
         Quick::keep($this->app);
     }
 

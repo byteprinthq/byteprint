@@ -20,6 +20,7 @@ from its own entry under Admin.
 3. **Nothing counts as done until it ran on a real v2 panel** (`bench/`).
 4. **Only what is really there.** No invented SDK functions, numbers, ratings or extensions.
 5. **Owners first.** One obvious command, plain words, and every error names the next step.
+   The first setup brings the theme Roost along, and only on a panel without a theme of its own. Nothing else ever changes the look by itself.
 6. **Free.** No payments, no locked features, no tracking.
 7. **Private data stays private.** No settings, passwords or database content in kits, logs or messages.
 
@@ -59,6 +60,23 @@ from its own entry under Admin.
 
 `kit/` holds the makers' kit of the panel and the list of its parts. Pack it again from the new tag
 (`kit/README.md`), update `kit/parts.json`, run `bench/parts.py`. The unit test says when a part has no description.
+
+What extensions use of the panel and of Wings is read out of their files by `runtime/future/needs.php`, and compared with `kit/panel.json`,
+the panel everything was last tried on. `byp doctor` does the same on an owner's panel.
+
+    BENCH=byteprint-bench bench/needs.sh <folder with extensions> needs.json   # the inventory: every class, method, column, address, place, with where
+    BENCH=byteprint-bench bench/needs.sh --known needs.json                    # this panel is the tried one now: writes kit/panel.json
+    bench/next.sh read <folder>                                                # published extensions against the source of the next panel
+
+`byp move` goes to that panel too: put its checksum first in `KNOWN` of `src/v1.rs`, and its new migrations into `src/migrations-2.txt`. A unit
+test compares the two.
+
+Write `kit/panel.json` on a fresh panel without extensions, or their own tables end up in it. `next-panel.yml` runs `bench/next.sh` every
+night and keeps one issue, "The next panel". When that issue names something:
+
+- a class has a new name: one line in `MOVED` of `admin/src/Bridge.php` repairs it in all extensions at once
+- anything else: each extension it names needs a version that works with both. Ask first (`method_exists`, `Schema::hasColumn`), then use it
+- it was read wrongly: repair `needs.php`. A false alarm is a fault too
 
 ## Release files
 

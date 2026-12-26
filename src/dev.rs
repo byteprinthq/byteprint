@@ -391,6 +391,7 @@ pub fn dev(panel: &Panel, ui: &mut Ui, folder: &str, options: &Options, once: bo
                 return done;
             }
         }
+        crate::still::asking();
         std::thread::sleep(Duration::from_millis(400));
     }
 }

@@ -699,7 +699,7 @@ impl Made {
         let conf = Conf::read(folder)?;
         let need = |key: &str| conf.get(key).ok_or_else(|| format!("conf.yml needs {key}."));
         if let Some(wrong) = conf.unknown().first() {
-            return Err(format!("conf.yml has something Byteprint does not know: {}. See byp help conf.", package::plain(wrong)));
+            return Err(format!("conf.yml has something this byp does not know: {}. Look for a slip in byp help conf. If it was made with a newer byp: byp self-update", package::plain(wrong)));
         }
         let (id, name) = (need("info.identifier")?, need("info.name")?);
         if !package::valid_id(&id) {
